@@ -547,8 +547,58 @@ function grade(inputs, ans, lang, loose){
     if(loose && (' ' + iv + ' ').includes(' ' + av + ' ')) return {ok:true, close:false};
     const tol = av.length >= 8 ? 2 : av.length >= 4 ? 1 : 0;
     if(tol && lev(iv, av) <= tol) close = true;
+    if(phraseEq(iv, av, lang)) close = true;
   }
   return {ok:close, close};
+}
+/* word forms: לטעות / טעה / טעות, run / running / ran-ish, the same phrase with small words added or dropped */
+const STOP = {en:new Set(['a','an','the','to','of','be','is','are','was','my','your','his','her','one','someone','something','sth','sb']),
+              he:new Set(['את','של','עם','משהו','מישהו','זה','הוא','היא'])};
+function stem(s, lang){
+  if(lang === 'he'){
+    let t = s.replace(/^(וכש|וה|וב|ול|ומ|וש|כש|שה|מה|לה|בה|ו|ה|ל|ב|מ|ש|כ)(?=\S{2,})/, '');
+    t = t.replace(/(ויות|יות|ות|ימ|ית|תי|נו|תמ|תנ|ה|ת|י|ו)$/, '');   // norm() already turned final letters ם/ן into מ/נ
+    return t.length >= 2 ? t : s;
+  }
+  let t = s.replace(/'s$/, '');
+  t = t.replace(/(ies)$/, 'y').replace(/(ing|ed|es|ly|s)$/, '');
+  t = t.replace(/(.)\1$/, '$1');               // running -> runn -> run
+  return t.length >= 3 ? t : s;
+}
+function wordEq(a, b, lang){
+  if(a === b) return true;
+  const tol = b.length >= 8 ? 2 : b.length >= 5 ? 1 : 0;
+  if(tol && lev(a, b) <= tol) return true;
+  if(a.length >= 3 && b.length >= 3){
+    const sa = stem(a, lang), sb = stem(b, lang);
+    if(sa === sb) return true;
+  }
+  return false;
+}
+function phraseEq(x, y, lang){
+  const tx = x.split(' ').filter(t => !STOP[lang].has(t)), ty = y.split(' ').filter(t => !STOP[lang].has(t));
+  if(!tx.length || !ty.length || Math.abs(tx.length - ty.length) > 0) return false;
+  const used = new Set();
+  return tx.every(a => { const j = ty.findIndex((b, k) => !used.has(k) && wordEq(a, b, lang)); if(j < 0) return false; used.add(j); return true; });
+}
+/* synonyms: translate the answer back (להחמיץ הזדמנות -> miss an opportunity = the question), and translate the question forward */
+const withTimeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
+async function smartGrade(inputs, it, loose){
+  const w = it.w, a = it.a, q = it.q;
+  const extra = (w.extra && w.extra[a]) || [];
+  const g = grade(inputs, [w[a], ...extra].join(', '), a, loose);
+  if(g.ok) return {ok:true, how:g.close ? 'close' : 'exact'};
+  const list = (Array.isArray(inputs) ? inputs : [inputs]).filter(x => norm(x, a));
+  if(!list.length || navigator.onLine === false) return {ok:false};
+  const res = await withTimeout(Promise.all([
+    translate(list[0], a, q).catch(() => ''),
+    translate(w[q], q, a).catch(() => '')
+  ]), 6000);
+  if(!res) return {ok:false};
+  const [back, fwd] = res;
+  if(back && grade(splitAlts(back), w[q], q, true).ok) return {ok:true, how:'synonym'};
+  if(fwd && grade(list, fwd, a, loose).ok) return {ok:true, how:'synonym'};
+  return {ok:false};
 }
 
 /* ---------- parsing & translation ---------- */
@@ -836,6 +886,8 @@ function editWord(w){
   m.innerHTML = `<div class="card"><h3>✏️ עריכת מילה</h3>
     <label class="lbl">אנגלית</label><input id="eEn" dir="ltr" value="${esc(w.en)}">
     <label class="lbl" style="margin-top:10px">עברית <small style="color:var(--muted);font-weight:400">(כמה פירושים? הפרידי בפסיק)</small></label><input id="eHe" value="${esc(w.he)}">
+    <label class="lbl" style="margin-top:10px">עוד תשובות שמתקבלות <small style="color:var(--muted);font-weight:400">(מילים נרדפות, מופרדות בפסיק)</small></label>
+    <input id="eEx" value="${esc([...(w.extra?.he || []), ...(w.extra?.en || [])].join(', '))}" placeholder="למשל: להחמיץ הזדמנות">
     <div class="row" style="margin-top:14px"><button class="btn primary small" id="eSave">שמרי</button><button class="btn small" id="eCancel">ביטול</button></div></div>`;
   document.body.appendChild(m);
   m.onclick = e => { if(e.target === m) m.remove(); };
@@ -843,7 +895,10 @@ function editWord(w){
   m.querySelector('#eSave').onclick = () => {
     const en = m.querySelector('#eEn').value.trim(), he = m.querySelector('#eHe').value.trim();
     if(!en || !he){ toast('צריך את שני הצדדים'); return; }
-    w.en = en; w.he = he; save(); m.remove(); renderListView();
+    w.en = en; w.he = he;
+    const ex = m.querySelector('#eEx').value.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+    w.extra = {he:ex.filter(s => /[א-ת]/.test(s)), en:ex.filter(s => !/[א-ת]/.test(s))};
+    save(); m.remove(); renderListView();
   };
 }
 
@@ -923,11 +978,16 @@ function renderQ(){
     A.innerHTML = `<input class="ansinput" id="ans" ${it.a === 'en' ? 'dir="ltr"' : ''} placeholder="${it.a === 'en' ? 'Type in English...' : 'הקלידי בעברית...'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <button class="btn primary" id="checkBtn">בדיקה ✓</button>${dk}`;
     const inp = $('#ans');
-    $('#checkBtn').onclick = () => {
+    $('#checkBtn').onclick = async () => {
       const v = inp.value.trim(); if(!v){ inp.focus(); return; }
-      const g = grade(v, aText, it.a, false); answer(g.ok, v, g.close);
+      if(Q.checking || Q.answered) return;
+      Q.checking = true; const b = $('#checkBtn'); b.disabled = true; b.textContent = 'בודקת... 🤔';
+      const g = await smartGrade(v, it, false);
+      Q.checking = false;
+      if(Q.items[Q.i] !== it || Q.answered) return;
+      answer(g.ok, v, g.how);
     };
-    inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.stopPropagation(); e.preventDefault(); Q.answered ? next() : $('#checkBtn').click(); } });
+    inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.stopPropagation(); e.preventDefault(); if(Q.checking) return; Q.answered ? next() : $('#checkBtn').click(); } });
     setTimeout(() => inp.focus(), 50);
   } else if(cfg.answer === 'speak'){
     A.innerHTML = `<button class="mic" id="mic">🎙️</button><div class="status" id="micSt">לחצי על המיקרופון ואמרי את המילה ${it.a === 'en' ? 'באנגלית' : 'בעברית'}</div><div class="heard" id="heard"></div>${dk}`;
@@ -971,8 +1031,10 @@ async function doListen(){
     if(Q.answered || Q.items[Q.i] !== it) return;
     if(!alts.length){ st.textContent = 'לא שמעתי כלום — לחצי ונסי שוב 🎙️'; return; }
     heard.textContent = 'שמעתי: "' + alts[0] + '"';
-    const g = grade(alts, aText, it.a, true);
-    if(g.ok){ answer(true, alts[0], false); return; }
+    st.textContent = 'בודקת... 🤔';
+    const g = await smartGrade(alts, it, true);
+    if(Q.answered || Q.items[Q.i] !== it) return;
+    if(g.ok){ answer(true, alts[0], g.how); return; }
     Q.tries++;
     if(Q.tries < 2){ st.textContent = 'לא בדיוק... נסי עוד פעם 💪'; }
     else answer(false, alts[0]);
@@ -983,11 +1045,13 @@ async function doListen(){
   }
 }
 const PRAISE = ['🎉 נכון!', '🌟 מעולה!', '💜 יפה מאוד!', '🔥 בול!', '👏 כל הכבוד!', '✨ מדויק!'];
-function answer(ok, given, close, fromCard){
+function answer(ok, given, how, fromCard){
   if(Q.answered) return; Q.answered = true;
   const it = Q.items[Q.i], w = it.w, aText = w[it.a];
+  const close = how === 'close' || how === 'synonym';
   stopAll();
   w.seen++;
+  const prevBox = w.box;
   if(ok){ w.right++; w.box = Math.min(5, w.box + 1); Q.score++; DB.xp += 10; Q.xp += 10; }
   else { w.wrong++; w.box = 0; Q.wrong.push(w); }
   markToday(); save();
@@ -998,9 +1062,24 @@ function answer(ok, given, close, fromCard){
     $('#qFb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">
       <div class="t">${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : (given ? '😕 לא בדיוק' : '💡 הנה התשובה')}</div>
       ${ok && !close ? '' : `<div class="a"><span class="${it.a === 'en' ? 'en' : ''}">${esc(aText)}</span><button class="speakbtn" style="width:44px;height:44px;font-size:20px" data-say="${esc(aText)}" data-lang="${it.a}">🔊</button></div>`}
-      ${close ? '<div class="g">כמעט מושלם — שימי לב לאיות ✍️</div>' : ''}
-      ${!ok && given ? `<div class="g">ענית: ${esc(given)}</div>` : ''}</div>`;
+      ${how === 'close' ? '<div class="g">נחשב נכון ✅ זו הצורה שברשימה — שימי לב לניסוח ולאיות ✍️</div>' : ''}
+      ${how === 'synonym' ? `<div class="g">נכון! ענית במילה נרדפת 👍 (${esc(given)}) — וזו המילה שברשימה</div>` : ''}
+      ${!ok && given ? `<div class="g">ענית: ${esc(given)}</div>
+        <button class="btn small" id="iWasRight" style="margin:10px auto 0">✋ התשובה שלי נכונה</button>` : ''}</div>`;
     if(DB.settings.sayAnswer) speak(aText, it.a);
+    const iw = $('#iWasRight');
+    if(iw) iw.onclick = () => {
+      // undo the mistake, count it as right, and accept this answer from now on
+      w.wrong = Math.max(0, w.wrong - 1); w.right++; w.box = Math.min(5, prevBox + 1);
+      const k = Q.wrong.lastIndexOf(w); if(k >= 0) Q.wrong.splice(k, 1);
+      Q.score++; DB.xp += 10; Q.xp += 10;
+      w.extra = w.extra || {en:[], he:[]};
+      w.extra[it.a] = w.extra[it.a] || [];
+      if(!w.extra[it.a].some(x => norm(x, it.a) === norm(given, it.a))) w.extra[it.a].push(given);
+      save();
+      $('#qFb').innerHTML = `<div class="fb ok"><div class="t">👍 עודכן — נחשב נכון!</div>
+        <div class="g">מעכשיו גם "${esc(given)}" תתקבל כתשובה ל־${esc(w[it.q])}</div></div>`;
+    };
   }
   $('#nextBtn').classList.remove('hidden');
   $('#nextBtn').textContent = Q.i + 1 >= Q.items.length ? 'לתוצאות 🏁' : 'הבאה ←';
