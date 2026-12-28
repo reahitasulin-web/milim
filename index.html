@@ -552,19 +552,37 @@ function grade(inputs, ans, lang, loose){
 }
 
 /* ---------- parsing & translation ---------- */
-const HE_RE = /[א-ת][֑-ׇא-ת׳״'" \-]*/g;
-const EN_RE = /[A-Za-z][A-Za-z'’ \-]*/g;
+// one token = a run of English text (group 1) or of Hebrew text (group 2); commas, numbers, = : etc. separate tokens
+const TOK_RE = /([A-Za-z][A-Za-z'’ \-]*)|([א-ת][֑-ׇא-ת׳״'" \-]*)/g;
 const clean = s => s.replace(/[\s\-'"]+$/g, '').replace(/^[\s\-'"]+/g, '').replace(/\s+/g, ' ').trim();
+// a = items in one language, b = the items right after them in the other language
+function pairRuns(a, b){
+  if(!b.length) return a.map(x => [x, '']);
+  if(a.length === 1 || b.length === 1) return [[a.join(', '), b.join(', ')]];   // one word with several meanings
+  const n = Math.max(a.length, b.length);                                          // a list and its translations, in order
+  return Array.from({length:n}, (_, i) => [a[i] || '', b[i] || '']);
+}
+function parseLine(line){
+  const runs = [], out = [];
+  for(const m of line.matchAll(TOK_RE)){
+    const lang = m[1] ? 'en' : 'he', s = clean(m[0]);
+    if(lang === 'en' ? !(s.length >= 2 || /^[aI]$/.test(s)) : s.length < 2) continue;
+    const last = runs[runs.length - 1];
+    if(last && last.lang === lang) last.items.push(s); else runs.push({lang, items:[s]});
+  }
+  for(let i = 0; i < runs.length;){
+    const r = runs[i], nx = runs[i + 1];
+    const pairs = nx ? pairRuns(r.items, nx.items) : r.items.map(x => [x, '']);
+    pairs.forEach(([x, y]) => out.push(r.lang === 'en' ? {en:x, he:y} : {en:y, he:x}));
+    i += nx ? 2 : 1;
+  }
+  return out.filter(r => r.en || r.he);
+}
 function parseText(txt){
   const out = [];
   String(txt).split(/\r?\n/).forEach(raw => {
     const line = raw.replace(/^\s*\d+\s*[.)\-:]?\s*/, '').trim();
-    if(!line) return;
-    const en = (line.match(EN_RE) || []).map(clean).filter(s => s.length >= 2 || /^[aI]$/.test(s));
-    const he = (line.match(HE_RE) || []).map(clean).filter(s => s.length >= 2);
-    if(en.length && he.length) out.push({en:en.join(', '), he:he.join(', ')});
-    else if(en.length) en.forEach(e => out.push({en:e, he:''}));
-    else if(he.length) he.forEach(h => out.push({en:'', he:h}));
+    if(line) out.push(...parseLine(line));
   });
   const seen = new Set();
   return out.filter(r => { const k = (r.en || '').toLowerCase() + '|' + r.he; if(seen.has(k)) return false; seen.add(k); return true; });
@@ -635,6 +653,14 @@ $$('#addTabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 $('#qAdd').onclick = async () => {
   let en = $('#qEn').value.trim(), he = $('#qHe').value.trim();
   if(!en && !he){ toast('כתבי מילה באנגלית או בעברית'); return; }
+  const rows = parseText(en + ' = ' + he);
+  if(rows.length > 1){
+    PV = PV.concat(rows); renderPV(); translateMissing();
+    $('#qEn').value = ''; $('#qHe').value = '';
+    toast(`מצאתי ${rows.length} מילים — בדקי למטה ולחצי "שמרי" 👇`);
+    $('#preview').scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
   const btn = $('#qAdd'); btn.disabled = true; btn.textContent = '⏳';
   try{
     if(!he) he = await translate(en, 'en', 'he');
