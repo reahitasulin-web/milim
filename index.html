@@ -1219,27 +1219,37 @@ function renderMatch(it){
 
 /* ---------- SENTENCES: drag the right word into each sentence ---------- */
 async function getSentences(w){
-  if(w.sents) return w.sents;
+  if(w.sents2) return w.sents2;
   const term = w.en.split(/[,;\/]/)[0].trim().replace(/^to /i, '');
+  const good = s => { const n = s.split(/\s+/).length; const b = blankOf(s, term); return n >= 4 && n <= 13 && b && (b.before + b.after).replace(/[^A-Za-z]/g, '').length >= 8; };
   let out = [];
   try{
-    const r = await fetch(`https://api.tatoeba.org/unstable/sentences?lang=eng&q=${encodeURIComponent(term)}&trans%3Alang=heb&sort=relevance&limit=15`);
+    const r = await fetch(`https://api.tatoeba.org/unstable/sentences?lang=eng&q=${encodeURIComponent(term)}&trans%3Alang=heb&sort=relevance&limit=40`);
     const j = await r.json();
     out = (j.data || []).map(s => ({en:s.text, he:(s.translations || []).flat().find(t => t && t.lang === 'heb')?.text || ''}));
   }catch(e){}
-  out = out.filter(s => s.en.split(' ').length <= 14 && blankOf(s.en, term));
-  if(out.length < 2){ try{ const d = await dictLookup(term); if(d) out = out.concat(d.ex.filter(x => blankOf(x, term)).map(x => ({en:x, he:''}))); }catch(e){} }
-  out.sort((a, b) => (b.he ? 1 : 0) - (a.he ? 1 : 0));
-  w.sents = out.slice(0, 5); save();
-  return w.sents;
+  out = out.filter(s => good(s.en));
+  if(out.length < 3){ try{ const d = await dictLookup(term); if(d) out = out.concat(d.ex.filter(good).map(x => ({en:x, he:''}))); }catch(e){} }
+  // sentences with a Hebrew translation and the exact word first, mid-length preferred
+  const score = s => (s.he ? 4 : 0) + (norm(blankOf(s.en, term).word, 'en') === norm(term, 'en') ? 2 : 0) - Math.abs(s.en.split(/\s+/).length - 7) * .3;
+  out.sort((a, b) => score(b) - score(a));
+  w.sents2 = out.slice(0, 4); delete w.sents; save();
+  return w.sents2;
+}
+// the word itself or its regular forms: apple/apples, run/runs/running, try/tries/tried, make/making
+function forms(t){
+  const f = new Set([t, t + 's', t + 'es', t + 'ed', t + 'd', t + 'ing']);
+  if(t.endsWith('e')){ f.add(t.slice(0, -1) + 'ing'); }
+  if(t.endsWith('y')){ f.add(t.slice(0, -1) + 'ies'); f.add(t.slice(0, -1) + 'ied'); }
+  if(/[^aeiou][aeiou][bdgklmnprt]$/.test(t)){ f.add(t + t.slice(-1) + 'ing'); f.add(t + t.slice(-1) + 'ed'); }
+  return f;
 }
 function blankOf(s, term){
   const t = term.toLowerCase().trim();
   if(t.includes(' ')){ const i = s.toLowerCase().indexOf(t); return i < 0 ? null : {before:s.slice(0, i), word:s.slice(i, i + t.length), after:s.slice(i + t.length)}; }
-  const re = /[A-Za-z'’]+/g; let m;
+  const F = forms(t), re = /[A-Za-z'’]+/g; let m;
   while((m = re.exec(s))){
-    const a = norm(m[0], 'en'), b = norm(t, 'en');
-    if(a === b || (a.length >= 3 && b.length >= 3 && stem(a, 'en') === stem(b, 'en'))) return {before:s.slice(0, m.index), word:m[0], after:s.slice(m.index + m[0].length)};
+    if(F.has(m[0].toLowerCase())) return {before:s.slice(0, m.index), word:m[0], after:s.slice(m.index + m[0].length)};
   }
   return null;
 }
@@ -1247,7 +1257,7 @@ function renderSentence(it){
   $('#qDir').textContent = stagePrefix(it) + '✍️ גררי כל מילה למשפט שלה';
   $('#qPrompt').innerHTML = '<div class="hint" style="margin:0">אפשר גם ללחוץ על מילה ואז על המקום הריק</div>';
   const S = it.sents.map((s, k) => ({...blankOf(s.en, it.words[k].en.split(/[,;\/]/)[0].trim().replace(/^to /i, '')), he:s.he, en:s.en, w:it.words[k]}));
-  const chips = S.map((s, k) => ({text:s.word, k}));
+  const chips = S.map((s, k) => ({text:s.word === 'I' ? s.word : s.word.toLowerCase(), k}));
   const extra = shuffle(allWords().filter(x => !it.words.includes(x) && !x.en.includes(' ')))[0];
   if(extra) chips.push({text:extra.en.replace(/^to /i, ''), k:-1});
   $('#qAnswer').innerHTML = `<div class="sents">${S.map((s, k) => `<div class="sent"><div class="en stext">${esc(s.before)}<span class="blank" data-k="${k}"></span>${esc(s.after)}
