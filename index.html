@@ -208,6 +208,33 @@ body.quizmode nav.bottom{display:none}
 .strip .s.me{background:#efe9ff}
 .countdown{font-size:120px;font-weight:800;text-align:center;color:var(--violet);margin-top:60px;animation:pop .4s ease}
 .choices button:disabled{opacity:1}
+/* match */
+.match{position:relative;direction:ltr;display:grid;grid-template-columns:1fr 1fr;gap:54px;margin-bottom:14px}
+.mlines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.mcol{display:flex;flex-direction:column;gap:10px}
+.mi{background:#fff;border:3px solid var(--line);border-radius:16px;padding:12px 8px;font-weight:700;font-size:16.5px;box-shadow:var(--shadow);
+  touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .1s,background .2s;min-height:52px;word-break:break-word}
+.mi.he{direction:rtl}
+.mi.sel{border-color:var(--violet);background:#efe9ff;transform:scale(1.04)}
+.mi.done{opacity:.85;cursor:default}
+.mi.no{border-color:var(--red)!important;background:#fff0f3!important;animation:shake .4s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* sentences */
+.sents{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.sent{background:#fff;border-radius:18px;padding:12px 14px;box-shadow:var(--shadow)}
+.stext{direction:ltr;text-align:left;font-size:18px;line-height:2.1}
+.sent .tr{color:var(--muted);font-size:14px;margin-top:2px}
+.sent .fix{font-size:14.5px;color:#d0335a}
+.blank{display:inline-block;min-width:84px;min-height:38px;vertical-align:middle;border-bottom:3px dashed #c9bcff;border-radius:10px;margin:0 4px;background:#f7f5ff;text-align:center;transition:background .15s}
+.blank.over{background:#e5dcff}
+.blank .chip{margin:0;box-shadow:none}
+.blank.right{background:#e4fff3;border-bottom-color:var(--mint)}
+.blank.wrong{background:#fff0f4;border-bottom-color:var(--red)}
+.bank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:#fff;border-radius:18px;padding:12px;box-shadow:var(--shadow);margin-bottom:12px;min-height:60px}
+.chip{background:linear-gradient(135deg,#f3efff,#ffeef6);border:2px solid #e0d6ff;border-radius:14px;padding:7px 14px;font-weight:700;font-size:17px;
+  touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.chip.sel{border-color:var(--violet);background:#e5dcff}
+.chip.ghost{position:fixed;z-index:80;pointer-events:none;box-shadow:0 10px 24px rgba(110,80,220,.35);transform:rotate(-3deg)}
 .empty{text-align:center;color:var(--muted);padding:20px 10px}
 .empty .big{font-size:48px}
 </style>
@@ -350,8 +377,9 @@ body.quizmode nav.bottom{display:none}
         <button data-v="type">⌨️<small>להקליד</small></button>
         <button data-v="speak">🎙️<small>להגיד בקול</small></button>
         <button data-v="choice">☑️<small>לבחור תשובה</small></button>
-        <button data-v="cards">🃏<small>כרטיסיות</small></button>
-        <button data-v="ladder" style="grid-column:1/-1">🔀 מעורב<small>כל מילה ב־3 דרכים: כרטיסייה ← בחירה ← הקלדה</small></button>
+        <button data-v="match">🔗<small>התאמת זוגות</small></button>
+        <button data-v="sentence">✍️<small>השלמת משפטים</small></button>
+        <button data-v="ladder" style="grid-column:1/-1">🔀 מעורב<small>כל מילה ב־3 דרכים: התאמה ← בחירה ← הקלדה</small></button>
       </div>
       <div class="optlabel">כמה מילים?</div>
       <div class="seg" data-seg="count">
@@ -481,6 +509,7 @@ function load(){
       const def = defaultDB();
       d.settings = {...def.settings, ...(d.settings||{})};
       d.quiz = {...def.quiz, ...(d.quiz||{})};
+      if(d.quiz.answer === 'cards') d.quiz.answer = 'match';
       d.xp = d.xp || 0; d.days = d.days || {};
       return d;
     }
@@ -514,7 +543,7 @@ function confetti(){
 }
 let current = 'home';
 function show(name){
-  if(current === 'quiz' && name !== 'quiz') stopAll();
+  if(current === 'quiz' && name !== 'quiz'){ stopAll(); Q?.items?.[Q.i]?.cleanup?.(); quizToken++; }
   if(current === 'duel' && name !== 'duel') leaveDuel();
   current = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'scr-' + name));
@@ -996,33 +1025,65 @@ function poolWords(){
   const ls = ids.length ? DB.lists.filter(l => ids.includes(l.id)) : DB.lists;
   return ls.flatMap(l => l.words).filter(w => w.en && w.he);
 }
-function startQuiz(words, cfgOverride){
+const chunk = (a, n) => Array.from({length:Math.ceil(a.length / n)}, (_, i) => a.slice(i * n, i * n + n));
+let quizToken = 0;
+async function startQuiz(words, cfgOverride){
   const pool = words || poolWords();
   if(!pool.length){ toast('אין מילים לתרגול — הוסיפי מילים קודם ✍️'); show('add'); return; }
   const cfg = {...DB.quiz, ...(cfgOverride || {})};
+  if(cfg.answer === 'cards') cfg.answer = 'match';
+  if(cfg.answer === 'match' && pool.length < 2){ toast('להתאמה צריך לפחות 2 מילים — עוברות להקלדה'); cfg.answer = 'type'; }
   if(cfg.answer === 'speak' && !SR){ toast('אין זיהוי דיבור בדפדפן הזה — עוברות להקלדה'); cfg.answer = 'type'; }
   if(cfg.answer === 'choice' && allWords().length < 2){ toast('לבחירה צריך לפחות 2 מילים — עוברות להקלדה'); cfg.answer = 'type'; }
   const n = cfg.count === 'all' || words ? pool.length : Math.min(+cfg.count || 10, pool.length);
   const picked = words ? shuffle(pool) : weightedPick(pool, n, cfg.weak);
   const pickDir = () => cfg.dir === 'mix' ? (Math.random() < .5 ? 'en2he' : 'he2en') : cfg.dir;
   let items;
+  const tok = ++quizToken;
   if(cfg.answer === 'ladder'){
-    // every word 3 times: first a flashcard, then multiple choice, then typing (or speaking)
-    const rounds = ['cards', ...(allWords().length >= 2 ? ['choice'] : []), cfg.ladderSpeak && SR ? 'speak' : 'type'];
-    items = rounds.flatMap((mode, r) => shuffle(picked).map(w => ({w, dir:pickDir(), mode, stage:r, stages:rounds.length, last:r === rounds.length - 1})));
+    // every word 3 times: first matching pairs, then multiple choice, then typing (or speaking)
+    const rounds = [...(picked.length >= 2 ? ['match', 'choice'] : []), cfg.ladderSpeak && SR ? 'speak' : 'type'];
+    items = rounds.flatMap((mode, r) => {
+      const meta = {mode, stage:r, stages:rounds.length, last:r === rounds.length - 1};
+      return mode === 'match' ? chunk(shuffle(picked), 5).map(g => ({group:true, words:g, ...meta}))
+                              : shuffle(picked).map(w => ({w, dir:pickDir(), ...meta}));
+    });
+  } else if(cfg.answer === 'match'){
+    items = chunk(picked, 5).map(g => ({group:true, mode:'match', words:g}));
+    if(items.length > 1 && items[items.length - 1].words.length === 1) items[items.length - 2].words.push(items.pop().words[0]);
+  } else if(cfg.answer === 'sentence'){
+    Q = null; show('quiz');
+    $('#qBar').style.width = '0%'; $('#qCount').textContent = ''; $('#qDir').textContent = '✍️ השלמת משפטים';
+    $('#qPrompt').innerHTML = '<div class="empty">מחפשת משפטים עם המילים שלך... ⏳</div>'; $('#qAnswer').innerHTML = ''; $('#qFb').innerHTML = ''; $('#nextBtn').classList.add('hidden');
+    const found = [];
+    let k = 0;
+    await Promise.all([0, 1, 2, 3].map(async () => { while(k < picked.length){ const w = picked[k++]; const s = await getSentences(w).catch(() => []); if(s.length) found.push({w, s:s[Math.floor(Math.random() * s.length)]}); } }));
+    if(tok !== quizToken || current !== 'quiz') return;
+    if(!found.length){ toast(navigator.onLine === false ? 'למשפטים צריך אינטרנט 📡 — עוברות לבחירה' : 'לא מצאתי משפטים למילים האלה — עוברות לבחירה'); return startQuiz(words, {...cfgOverride, answer:'choice'}); }
+    if(found.length < picked.length) toast(`מצאתי משפטים ל־${found.length} מתוך ${picked.length} מילים`);
+    items = chunk(shuffle(found), 4).map(g => ({group:true, mode:'sentence', words:g.map(x => x.w), sents:g.map(x => x.s)}));
   } else items = picked.map(w => ({w, dir:pickDir()}));
-  Q = {cfg, i:0, score:0, wrong:[], xp:0, items};
+  Q = {cfg, i:0, score:0, wrong:[], xp:0, items, total:items.reduce((s, it) => s + (it.group ? it.words.length : 1), 0)};
   show('quiz'); renderQ();
 }
-const MODE_NAME = {cards:'🃏 כרטיסיות', choice:'☑️ בחירה', type:'⌨️ הקלדה', speak:'🎙️ דיבור'};
+const MODE_NAME = {match:'🔗 התאמה', choice:'☑️ בחירה', type:'⌨️ הקלדה', speak:'🎙️ דיבור', sentence:'✍️ משפטים'};
+const stagePrefix = it => it.stage != null ? `שלב ${it.stage + 1}/${it.stages} · ${MODE_NAME[it.mode]} · ` : '';
 function renderQ(){
+  if(Q.items[Q.i].group){
+    const it = Q.items[Q.i];
+    Q.answered = false;
+    $('#qBar').style.width = (Q.i / Q.items.length * 100) + '%';
+    $('#qCount').textContent = (Q.i + 1) + '/' + Q.items.length;
+    $('#qFb').innerHTML = ''; $('#nextBtn').classList.add('hidden');
+    return it.mode === 'match' ? renderMatch(it) : renderSentence(it);
+  }
   const it = Q.items[Q.i], {w, dir} = it, cfg = {...Q.cfg, answer: Q.items[Q.i].mode || Q.cfg.answer};
   it.q = dir === 'en2he' ? 'en' : 'he'; it.a = dir === 'en2he' ? 'he' : 'en';
   const qText = w[it.q], aText = w[it.a];
   Q.answered = false; Q.tries = 0;
   $('#qBar').style.width = (Q.i / Q.items.length * 100) + '%';
   $('#qCount').textContent = (Q.i + 1) + '/' + Q.items.length;
-  $('#qDir').textContent = (it.mode ? `שלב ${it.stage + 1}/${it.stages} · ${MODE_NAME[it.mode]} · ` : '') + (dir === 'en2he' ? 'מה זה בעברית?' : 'איך אומרים באנגלית?');
+  $('#qDir').textContent = stagePrefix(it) + (dir === 'en2he' ? 'מה זה בעברית?' : 'איך אומרים באנגלית?');
   $('#qFb').innerHTML = ''; $('#nextBtn').classList.add('hidden');
   const textCls = it.q === 'en' ? 'qtext en' : 'qtext';
   if(cfg.prompt === 'hear'){
@@ -1080,6 +1141,178 @@ function renderQ(){
   const d = $('#dunno'); if(d) d.onclick = () => answer(false, '');
   if(cfg.prompt === 'hear' || DB.settings.autoSpeak) setTimeout(() => { if(Q && Q.items[Q.i] === it) speak(qText, it.q); }, 300);
 }
+/* ---------- group exercises: shared scoring ---------- */
+function recordWord(it, w, ok){
+  const counts = it.stage == null || it.last;          // in the mixed ladder only the last step changes the level
+  if(counts){ w.seen++; if(ok){ w.right++; w.box = Math.min(5, w.box + 1); } else { w.wrong++; w.box = 0; } }
+  if(ok){ Q.score++; addXp(10); Q.xp += 10; } else Q.wrong.push(w);
+}
+function finishGroup(it, okCount, html){
+  Q.answered = true; markToday(); save();
+  const n = it.words.length, all = okCount === n;
+  $('#qFb').innerHTML = `<div class="fb ${all ? 'ok' : okCount >= n / 2 ? 'ok' : 'bad'}"><div class="t">${all ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : okCount >= n / 2 ? '👍 יפה!' : '💪 ממשיכות להתאמן'}</div>
+    <div class="g" style="font-size:17px">${okCount} מתוך ${n} ${it.mode === 'match' ? 'בלי טעויות' : 'נכונות'}</div>${html || ''}</div>`;
+  $('#nextBtn').classList.remove('hidden');
+  $('#nextBtn').textContent = Q.i + 1 >= Q.items.length ? 'לתוצאות 🏁' : 'הבאה ←';
+}
+
+/* ---------- MATCH: English column, Hebrew column, connect the pairs ---------- */
+function renderMatch(it){
+  $('#qDir').textContent = stagePrefix(it) + '🔗 חברי כל מילה לתרגום שלה';
+  $('#qPrompt').innerHTML = '<div class="hint" style="margin:0">גררי קו ממילה באנגלית לתרגום שלה בעברית — או לחצי על שתיהן</div>';
+  const L = shuffle(it.words), R = shuffle(it.words);
+  $('#qAnswer').innerHTML = `<div class="match" id="mBox"><svg class="mlines" id="mSvg"></svg>
+    <div class="mcol">${L.map(w => `<button class="mi en" data-id="${w.id}" data-side="en">${esc(w.en)}</button>`).join('')}</div>
+    <div class="mcol">${R.map(w => `<button class="mi he" data-id="${w.id}" data-side="he">${esc(w.he)}</button>`).join('')}</div></div>`;
+  const box = $('#mBox'), svg = $('#mSvg');
+  const COLORS = ['#8b6cff', '#ff7eb3', '#2fd3a0', '#ffb020', '#4cc3ff', '#ff7a59', '#b26cff'];
+  const pairs = [], bad = new Set(); let sel = null, drag = null, temp = null;
+  const pt = (el, side) => { const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return {x:(side === 'en' ? r.right : r.left) - b.left, y:r.top + r.height / 2 - b.top}; };
+  const line = (a, b, color, dash) => { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', a.x); l.setAttribute('y1', a.y); l.setAttribute('x2', b.x); l.setAttribute('y2', b.y);
+    l.setAttribute('stroke', color); l.setAttribute('stroke-width', 4); l.setAttribute('stroke-linecap', 'round'); if(dash) l.setAttribute('stroke-dasharray', '6 6');
+    svg.appendChild(l); return l; };
+  const redraw = () => { svg.innerHTML = ''; pairs.forEach(p => line(pt(p.en, 'en'), pt(p.he, 'he'), p.color)); };
+  const clearSel = () => { if(sel) sel.classList.remove('sel'); sel = null; if(temp){ temp.remove(); temp = null; } };
+  const tryPair = (a, b) => {
+    const en = a.dataset.side === 'en' ? a : b, he = en === a ? b : a;
+    clearSel();
+    if(en.dataset.id === he.dataset.id){
+      const color = COLORS[pairs.length % COLORS.length];
+      pairs.push({en, he, color}); [en, he].forEach(x => { x.classList.add('done'); x.style.borderColor = color; x.style.background = color + '22'; });
+      redraw(); speak(en.textContent, 'en');
+      if(pairs.length === it.words.length){
+        let ok = 0; it.words.forEach(w => { const good = !bad.has(w.id); if(good) ok++; recordWord(it, w, good); });
+        const missed = it.words.filter(w => bad.has(w.id));
+        finishGroup(it, ok, missed.length ? `<div class="g">כדאי לחזור על: ${missed.map(w => `<b class="en">${esc(w.en)}</b> = ${esc(w.he)}`).join(' · ')}</div>` : '');
+      }
+    } else {
+      bad.add(en.dataset.id); bad.add(he.dataset.id);
+      [en, he].forEach(x => { x.classList.add('no'); setTimeout(() => x.classList.remove('no'), 600); });
+    }
+  };
+  box.onpointerdown = e => {
+    const el = e.target.closest('.mi'); if(!el || el.classList.contains('done') || Q.answered) return;
+    e.preventDefault();
+    if(sel && sel !== el && sel.dataset.side !== el.dataset.side){ tryPair(sel, el); return; }
+    clearSel(); sel = el; el.classList.add('sel');
+    drag = {from:pt(el, el.dataset.side)};
+  };
+  const move = e => {
+    if(!drag || !sel) return;
+    if(e.pointerType === 'mouse' && !e.buttons){ drag = null; return; }
+    const b = box.getBoundingClientRect(), p = {x:e.clientX - b.left, y:e.clientY - b.top};
+    if(!temp) temp = line(drag.from, p, '#c9bcff', true);
+    temp.setAttribute('x2', p.x); temp.setAttribute('y2', p.y);
+  };
+  const up = e => {
+    if(!drag) return; drag = null;
+    if(temp){ temp.remove(); temp = null; }
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.mi');
+    if(sel && t && t !== sel && !t.classList.contains('done') && t.dataset.side !== sel.dataset.side) tryPair(sel, t);
+  };
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  window.addEventListener('resize', redraw);
+  it.cleanup = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); window.removeEventListener('resize', redraw); };
+}
+
+/* ---------- SENTENCES: drag the right word into each sentence ---------- */
+async function getSentences(w){
+  if(w.sents) return w.sents;
+  const term = w.en.split(/[,;\/]/)[0].trim().replace(/^to /i, '');
+  let out = [];
+  try{
+    const r = await fetch(`https://api.tatoeba.org/unstable/sentences?lang=eng&q=${encodeURIComponent(term)}&trans%3Alang=heb&sort=relevance&limit=15`);
+    const j = await r.json();
+    out = (j.data || []).map(s => ({en:s.text, he:(s.translations || []).flat().find(t => t && t.lang === 'heb')?.text || ''}));
+  }catch(e){}
+  out = out.filter(s => s.en.split(' ').length <= 14 && blankOf(s.en, term));
+  if(out.length < 2){ try{ const d = await dictLookup(term); if(d) out = out.concat(d.ex.filter(x => blankOf(x, term)).map(x => ({en:x, he:''}))); }catch(e){} }
+  out.sort((a, b) => (b.he ? 1 : 0) - (a.he ? 1 : 0));
+  w.sents = out.slice(0, 5); save();
+  return w.sents;
+}
+function blankOf(s, term){
+  const t = term.toLowerCase().trim();
+  if(t.includes(' ')){ const i = s.toLowerCase().indexOf(t); return i < 0 ? null : {before:s.slice(0, i), word:s.slice(i, i + t.length), after:s.slice(i + t.length)}; }
+  const re = /[A-Za-z'’]+/g; let m;
+  while((m = re.exec(s))){
+    const a = norm(m[0], 'en'), b = norm(t, 'en');
+    if(a === b || (a.length >= 3 && b.length >= 3 && stem(a, 'en') === stem(b, 'en'))) return {before:s.slice(0, m.index), word:m[0], after:s.slice(m.index + m[0].length)};
+  }
+  return null;
+}
+function renderSentence(it){
+  $('#qDir').textContent = stagePrefix(it) + '✍️ גררי כל מילה למשפט שלה';
+  $('#qPrompt').innerHTML = '<div class="hint" style="margin:0">אפשר גם ללחוץ על מילה ואז על המקום הריק</div>';
+  const S = it.sents.map((s, k) => ({...blankOf(s.en, it.words[k].en.split(/[,;\/]/)[0].trim().replace(/^to /i, '')), he:s.he, en:s.en, w:it.words[k]}));
+  const chips = S.map((s, k) => ({text:s.word, k}));
+  const extra = shuffle(allWords().filter(x => !it.words.includes(x) && !x.en.includes(' ')))[0];
+  if(extra) chips.push({text:extra.en.replace(/^to /i, ''), k:-1});
+  $('#qAnswer').innerHTML = `<div class="sents">${S.map((s, k) => `<div class="sent"><div class="en stext">${esc(s.before)}<span class="blank" data-k="${k}"></span>${esc(s.after)}
+      <button class="mini" style="display:inline-grid;width:30px;height:30px;vertical-align:middle" data-say="${esc(s.en)}">🔊</button></div>
+      ${s.he ? `<div class="tr">${esc(s.he)}</div>` : ''}<div class="fix" data-fix="${k}"></div></div>`).join('')}</div>
+    <div class="optlabel" style="margin-top:6px">מחסן מילים 👇</div>
+    <div class="bank" id="bank">${shuffle(chips).map(c => `<button class="chip en" data-c="${c.k}">${esc(c.text)}</button>`).join('')}</div>
+    <button class="btn primary" id="sCheck" disabled>בדיקה ✓</button>`;
+  const A = $('#qAnswer'), bank = $('#bank');
+  let sel = null, drag = null;
+  const refresh = () => { $('#sCheck').disabled = !$$('#qAnswer .blank').every(b => b.firstChild); };
+  const place = (chip, blank) => {
+    if(blank.firstChild) bank.appendChild(blank.firstChild);
+    blank.appendChild(chip); chip.classList.remove('sel'); sel = null; refresh();
+  };
+  A.onpointerdown = e => {
+    if(Q.answered) return;
+    const chip = e.target.closest('.chip'), blank = e.target.closest('.blank');
+    if(chip){
+      e.preventDefault();
+      if(chip.parentElement.classList.contains('blank')){ bank.appendChild(chip); refresh(); return; }
+      if(sel) sel.classList.remove('sel');
+      sel = chip; chip.classList.add('sel');
+      const r = chip.getBoundingClientRect();
+      drag = {chip, dx:e.clientX - r.left, dy:e.clientY - r.top, ghost:null, x0:e.clientX, y0:e.clientY};
+    } else if(blank && sel){ place(sel, blank); }
+  };
+  const move = e => {
+    if(!drag) return;
+    if(!drag.ghost){
+      if(Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+      drag.ghost = drag.chip.cloneNode(true); drag.ghost.classList.add('ghost'); document.body.appendChild(drag.ghost);
+      drag.chip.style.opacity = '.35';
+    }
+    drag.ghost.style.left = (e.clientX - drag.dx) + 'px'; drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+    $$('#qAnswer .blank').forEach(b => b.classList.remove('over'));
+    document.elementFromPoint(e.clientX, e.clientY)?.closest('.blank')?.classList.add('over');
+  };
+  const up = e => {
+    if(!drag) return;
+    const d = drag; drag = null;
+    if(!d.ghost) return;                                   // it was a tap: keep the chip selected
+    d.ghost.remove(); d.chip.style.opacity = '';
+    $$('#qAnswer .blank').forEach(b => b.classList.remove('over'));
+    const blank = document.elementFromPoint(e.clientX, e.clientY)?.closest('.blank');
+    if(blank && !Q.answered) place(d.chip, blank); else { d.chip.classList.remove('sel'); sel = null; }
+  };
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  it.cleanup = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
+  $('#sCheck').onclick = () => {
+    if(Q.answered) return;
+    let ok = 0;
+    S.forEach((s, k) => {
+      const blank = $(`#qAnswer .blank[data-k="${k}"]`), chip = blank.firstChild;
+      const good = chip && norm(chip.textContent, 'en') === norm(s.word, 'en');
+      blank.classList.add(good ? 'right' : 'wrong');
+      if(!good) $(`#qAnswer [data-fix="${k}"]`).innerHTML = `התשובה: <b class="en">${esc(s.word)}</b> (${esc(s.w.he)})`;
+      if(good) ok++;
+      recordWord(it, s.w, good);
+    });
+    $('#sCheck').remove();
+    finishGroup(it, ok);
+  };
+}
+
 async function doListen(){
   if(Q.answered || rec) return;
   const it = Q.items[Q.i], aText = it.w[it.a];
@@ -1151,15 +1384,16 @@ function answer(ok, given, how, fromCard){
 function next(){
   if(!Q) return;
   stopAll();
+  Q.items[Q.i]?.cleanup?.();
   Q.i++;
   if(Q.i >= Q.items.length) results(); else renderQ();
 }
 $('#nextBtn').onclick = next;
 document.addEventListener('keydown', e => { if(e.key === 'Enter' && current === 'quiz' && Q?.answered && !e.target.closest('input')) next(); });
-$('#quitQ').onclick = () => { if(Q.i === 0 || confirm('לצאת מהתרגול?')) { Q = null; show('setup'); } };
+$('#quitQ').onclick = () => { if(!Q || Q.i === 0 || confirm('לצאת מהתרגול?')) { Q?.items[Q.i]?.cleanup?.(); Q = null; quizToken++; show('setup'); } };
 
 function results(){
-  const total = Q.items.length, sc = Q.score, pct = Math.round(sc / total * 100);
+  const total = Q.total || Q.items.length, sc = Q.score, pct = Math.round(sc / total * 100);
   $('#qBar').style.width = '100%';
   show('results');
   $('#rScore').textContent = `${sc} מתוך ${total}`;
