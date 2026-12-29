@@ -1371,7 +1371,7 @@ function answer(ok, given, how, fromCard){
       ${how === 'synonym' ? `<div class="g">נכון! ענית במילה נרדפת 👍 (${esc(given)}) — וזו המילה שברשימה</div>` : ''}
       ${!ok && given ? `<div class="g">ענית: ${esc(given)}</div>
         <button class="btn small" id="iWasRight" style="margin:10px auto 0">✋ התשובה שלי נכונה</button>` : ''}
-      <div><button class="link" data-wordcard="${w.id}">📖 עוד על המילה: דוגמאות, סרטים ושירים</button></div></div>`;
+      <div><button class="link" data-wordcard="${w.id}">📖 עוד על המילה: דוגמאות וסרטים</button></div></div>`;
     if(DB.settings.sayAnswer) speak(aText, it.a);
     const iw = $('#iWasRight');
     if(iw) iw.onclick = () => {
@@ -1489,11 +1489,7 @@ function wordCard(w){
     <div class="wc-sec"><h4>✏️ משפטים לדוגמה</h4><div id="wcEx"><div class="hint">טוענת...</div></div></div>
     <div class="wc-sec" id="wcDefsBox"><h4>📚 הגדרה באנגלית</h4><div id="wcDefs"></div></div>
     <div class="wc-sec"><h4>🎬 לשמוע את המילה בסרטים ובסדרות</h4><div class="extlinks">
-      <a href="https://getyarn.io/yarn-find?text=${q}" target="_blank" rel="noopener">🎞️ Yarn<small>קטעים קצרים מסרטים שאומרים את המילה</small></a>
-      <a href="https://www.playphrase.me/#/search?q=${q}" target="_blank" rel="noopener">🍿 PlayPhrase<small>עוד קטעים מסרטים, אחד אחרי השני</small></a></div></div>
-    <div class="wc-sec"><h4>🎵 למצוא את המילה בשירים</h4><div class="extlinks">
-      <a href="https://genius.com/search?q=${q}" target="_blank" rel="noopener">🎤 Genius<small>שירים עם המילה, ומה היא אומרת בהם</small></a>
-      <a href="https://www.musixmatch.com/search?query=${q}" target="_blank" rel="noopener">🎶 Musixmatch<small>שירים עם המילה במילים שלהם</small></a></div></div>
+      <a href="https://www.playphrase.me/#/search?q=${q}" target="_blank" rel="noopener" style="grid-column:1/-1">🍿 PlayPhrase<small>קטעים מסרטים וסדרות שאומרים את המילה, אחד אחרי השני</small></a></div></div>
     <div class="wc-sec"><div class="extlinks"><a href="https://www.morfix.co.il/${q}" target="_blank" rel="noopener" style="grid-column:1/-1">📖 מורפיקס<small>עוד פירושים בעברית</small></a></div></div>
     <button class="btn" id="wcClose" style="margin-top:14px">סגירה</button></div>`;
   document.body.appendChild(m);
