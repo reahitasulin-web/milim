@@ -175,6 +175,39 @@ body.quizmode nav.bottom{display:none}
 .modal .card{width:100%;max-width:420px}
 .confetti{position:fixed;top:-20px;width:10px;height:14px;z-index:60;pointer-events:none;animation:fall linear forwards;border-radius:3px}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.modal .card{max-height:88vh;overflow:auto}
+.wc-word{font-size:34px;font-weight:800;direction:ltr;text-align:center;margin:4px 0}
+.wc-he{text-align:center;font-size:20px;color:var(--violet-d);font-weight:700}
+.wc-sec{margin-top:16px}
+.wc-sec h4{margin:0 0 8px;font-size:15.5px}
+.ex{background:#f8f6ff;border-radius:14px;padding:10px 12px;margin-bottom:8px;direction:ltr;text-align:left;line-height:1.5}
+.ex .tr{direction:rtl;text-align:right;color:var(--muted);font-size:14px;margin-top:4px}
+.ex button{font-size:13px}
+.extlinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.extlinks a{display:block;text-decoration:none;color:inherit;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px;text-align:center;font-weight:700;font-size:14.5px}
+.extlinks a small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:2px}
+.badge{position:absolute;top:4px;right:calc(50% - 20px);width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid #fff}
+.banner{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(94%,600px);z-index:70;background:#fff;border-radius:20px;box-shadow:0 10px 30px rgba(110,80,220,.3);
+  padding:12px 14px;display:flex;align-items:center;gap:10px;animation:pop .3s ease;border:2px solid #e5dcff}
+.avs{display:flex;flex-wrap:wrap;gap:8px}
+.avs button{width:48px;height:48px;border-radius:14px;background:#f7f5ff;font-size:26px;border:2px solid transparent}
+.avs button.on{border-color:var(--violet);background:#efe9ff}
+.card.me{display:flex;align-items:center;gap:12px}
+.bigav{width:62px;height:62px;border-radius:20px;background:linear-gradient(135deg,#fff0f6,#efe9ff);display:grid;place-items:center;font-size:36px;cursor:pointer;flex:none}
+.card.me .name{font-weight:800;font-size:20px}
+.code{letter-spacing:2px;color:var(--violet-d);font-size:17px}
+.rank{width:28px;text-align:center;font-weight:800;color:var(--muted);flex:none}
+.av{font-size:26px;flex:none}
+.pts{font-weight:800;color:#e0a400;flex:none}
+.inbox{display:flex;align-items:center;gap:10px;border:2px solid #ffd3e6}
+.roomcode{font-size:46px;font-weight:800;letter-spacing:8px;color:var(--violet-d)}
+.players{display:flex;flex-wrap:wrap;gap:8px}
+.pl{background:#f7f5ff;border-radius:30px;padding:8px 14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.strip{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+.strip .s{background:#fff;border-radius:20px;padding:5px 10px;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
+.strip .s.me{background:#efe9ff}
+.countdown{font-size:120px;font-weight:800;text-align:center;color:var(--violet);margin-top:60px;animation:pop .4s ease}
+.choices button:disabled{opacity:1}
 .empty{text-align:center;color:var(--muted);padding:20px 10px}
 .empty .big{font-size:48px}
 </style>
@@ -286,6 +319,7 @@ body.quizmode nav.bottom{display:none}
     <div class="row" style="margin-bottom:14px">
       <button class="btn primary small" id="lvPractice">🎯 תרגלי</button>
       <button class="btn small" id="lvAdd">➕ הוסיפי</button>
+      <button class="btn small" id="lvShare">📤 שתפי</button>
       <button class="btn small" id="lvDel">🗑️ מחקי</button>
     </div>
     <div class="card">
@@ -317,6 +351,7 @@ body.quizmode nav.bottom{display:none}
         <button data-v="speak">🎙️<small>להגיד בקול</small></button>
         <button data-v="choice">☑️<small>לבחור תשובה</small></button>
         <button data-v="cards">🃏<small>כרטיסיות</small></button>
+        <button data-v="ladder" style="grid-column:1/-1">🔀 מעורב<small>כל מילה ב־3 דרכים: כרטיסייה ← בחירה ← הקלדה</small></button>
       </div>
       <div class="optlabel">כמה מילים?</div>
       <div class="seg" data-seg="count">
@@ -326,6 +361,8 @@ body.quizmode nav.bottom{display:none}
       </div>
       <div class="toggle"><span>💪 להתמקד במילים שקשות לי</span>
         <label class="switch"><input type="checkbox" id="weakT"><span></span></label></div>
+      <div class="toggle hidden" id="ladSpeakRow"><span>🎙️ בשלב האחרון להגיד בקול במקום להקליד</span>
+        <label class="switch"><input type="checkbox" id="ladSpeakT"><span></span></label></div>
       <p class="hint hidden" id="micWarn">⚠️ בדפדפן הזה אין זיהוי דיבור. כדאי לפתוח ב־Chrome (במחשב או באנדרואיד) או ב־Safari באייפון.</p>
     </div>
     <button class="btn primary" id="startBtn">🚀 יאללה, מתחילות!</button>
@@ -366,6 +403,17 @@ body.quizmode nav.bottom{display:none}
     </div>
   </section>
 
+  <!-- FRIENDS -->
+  <section class="screen" id="scr-friends">
+    <h2>👯 לומדות ביחד</h2>
+    <div id="frBody"></div>
+  </section>
+
+  <!-- DUEL -->
+  <section class="screen" id="scr-duel">
+    <div id="duelBody"></div>
+  </section>
+
   <!-- SETTINGS -->
   <section class="screen" id="scr-settings">
     <h2>⚙️ הגדרות</h2>
@@ -400,8 +448,10 @@ body.quizmode nav.bottom{display:none}
   <button data-go="add"><span class="i">➕</span>הוספה</button>
   <button data-go="setup"><span class="i">🎯</span>תרגול</button>
   <button data-go="lists"><span class="i">📚</span>רשימות</button>
+  <button data-go="friends" style="position:relative"><span class="i">👯</span>חברים<i class="badge hidden" id="frBadge"></i></button>
 </div></nav>
 <div class="toast" id="toast"></div>
+<div class="banner hidden" id="banner"></div>
 
 <script>
 'use strict';
@@ -438,7 +488,7 @@ function load(){
   return defaultDB();
 }
 let DB = load();
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){ toast('לא הצלחתי לשמור 😕'); } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){ toast('לא הצלחתי לשמור 😕'); } scheduleSync(); }
 const allWords = () => DB.lists.flatMap(l => l.words);
 const listById = id => DB.lists.find(l => l.id === id);
 const ymd = d => { d = d || new Date(); return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate(); };
@@ -465,13 +515,14 @@ function confetti(){
 let current = 'home';
 function show(name){
   if(current === 'quiz' && name !== 'quiz') stopAll();
+  if(current === 'duel' && name !== 'duel') leaveDuel();
   current = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'scr-' + name));
-  const navMap = {home:'home', add:'add', setup:'setup', lists:'lists', list:'lists', results:'setup', settings:''};
+  const navMap = {home:'home', add:'add', setup:'setup', lists:'lists', list:'lists', results:'setup', settings:'', friends:'friends', duel:'friends'};
   $$('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.go === navMap[name]));
   document.body.classList.toggle('quizmode', name === 'quiz');
   window.scrollTo(0,0);
-  ({home:renderHome, add:renderAdd, lists:renderLists, list:renderListView, setup:renderSetup, settings:renderSettings})[name]?.();
+  ({home:renderHome, add:renderAdd, lists:renderLists, list:renderListView, setup:renderSetup, settings:renderSettings, friends:renderFriends})[name]?.();
 }
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if(g) show(g.dataset.go);
@@ -861,8 +912,8 @@ function renderListView(){
   $('#lvName').value = l.name;
   const q = $('#lvSearch').value.trim().toLowerCase();
   const ws = l.words.filter(w => !q || w.en.toLowerCase().includes(q) || w.he.includes(q));
-  $('#lvWords').innerHTML = ws.length ? ws.map(w => `<div class="w"><div class="t"><div class="e">${esc(w.en)}</div><div class="h">${esc(w.he)}</div></div>${dots(w)}
-    <button class="mini" data-say="${esc(w.en)}">🔊</button><button class="mini" data-edit="${w.id}">✏️</button><button class="mini" data-delw="${w.id}">🗑️</button></div>`).join('')
+  $('#lvWords').innerHTML = ws.length ? ws.map(w => `<div class="w"><div class="t" data-wordcard="${w.id}" style="cursor:pointer"><div class="e">${esc(w.en)}</div><div class="h">${esc(w.he)}</div></div>${dots(w)}
+    <button class="mini" data-wordcard="${w.id}" title="כרטיס מילה">📖</button><button class="mini" data-say="${esc(w.en)}">🔊</button><button class="mini" data-edit="${w.id}">✏️</button><button class="mini" data-delw="${w.id}">🗑️</button></div>`).join('')
     : `<div class="empty"><div class="big">✏️</div>${q ? 'לא נמצאו מילים' : 'הרשימה ריקה — הוסיפי מילים'}</div>`;
 }
 $('#lvSearch').oninput = renderListView;
@@ -913,7 +964,9 @@ function renderSetup(){
     el.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(DB.quiz[k]) === b.dataset.v));
   });
   $('#weakT').checked = !!DB.quiz.weak;
-  $('#micWarn').classList.toggle('hidden', !(DB.quiz.answer === 'speak' && !SR));
+  $('#micWarn').classList.toggle('hidden', !((DB.quiz.answer === 'speak' || (DB.quiz.answer === 'ladder' && DB.quiz.ladderSpeak)) && !SR));
+  $('#ladSpeakRow').classList.toggle('hidden', DB.quiz.answer !== 'ladder');
+  $('#ladSpeakT').checked = !!DB.quiz.ladderSpeak;
 }
 $('#setupLists').addEventListener('click', e => {
   const b = e.target.closest('[data-l]'); if(!b) return;
@@ -927,6 +980,7 @@ $$('[data-seg]').forEach(el => el.addEventListener('click', e => {
   DB.quiz[el.dataset.seg] = b.dataset.v; save(); renderSetup();
 }));
 $('#weakT').onchange = e => { DB.quiz.weak = e.target.checked; save(); };
+$('#ladSpeakT').onchange = e => { DB.quiz.ladderSpeak = e.target.checked; save(); renderSetup(); };
 $('#startBtn').onclick = () => startQuiz();
 
 /* ---------- QUIZ ---------- */
@@ -950,18 +1004,25 @@ function startQuiz(words, cfgOverride){
   if(cfg.answer === 'choice' && allWords().length < 2){ toast('לבחירה צריך לפחות 2 מילים — עוברות להקלדה'); cfg.answer = 'type'; }
   const n = cfg.count === 'all' || words ? pool.length : Math.min(+cfg.count || 10, pool.length);
   const picked = words ? shuffle(pool) : weightedPick(pool, n, cfg.weak);
-  Q = {cfg, i:0, score:0, wrong:[], xp:0,
-       items:picked.map(w => ({w, dir: cfg.dir === 'mix' ? (Math.random() < .5 ? 'en2he' : 'he2en') : cfg.dir}))};
+  const pickDir = () => cfg.dir === 'mix' ? (Math.random() < .5 ? 'en2he' : 'he2en') : cfg.dir;
+  let items;
+  if(cfg.answer === 'ladder'){
+    // every word 3 times: first a flashcard, then multiple choice, then typing (or speaking)
+    const rounds = ['cards', ...(allWords().length >= 2 ? ['choice'] : []), cfg.ladderSpeak && SR ? 'speak' : 'type'];
+    items = rounds.flatMap((mode, r) => shuffle(picked).map(w => ({w, dir:pickDir(), mode, stage:r, stages:rounds.length, last:r === rounds.length - 1})));
+  } else items = picked.map(w => ({w, dir:pickDir()}));
+  Q = {cfg, i:0, score:0, wrong:[], xp:0, items};
   show('quiz'); renderQ();
 }
+const MODE_NAME = {cards:'🃏 כרטיסיות', choice:'☑️ בחירה', type:'⌨️ הקלדה', speak:'🎙️ דיבור'};
 function renderQ(){
-  const it = Q.items[Q.i], {w, dir} = it, cfg = Q.cfg;
+  const it = Q.items[Q.i], {w, dir} = it, cfg = {...Q.cfg, answer: Q.items[Q.i].mode || Q.cfg.answer};
   it.q = dir === 'en2he' ? 'en' : 'he'; it.a = dir === 'en2he' ? 'he' : 'en';
   const qText = w[it.q], aText = w[it.a];
   Q.answered = false; Q.tries = 0;
   $('#qBar').style.width = (Q.i / Q.items.length * 100) + '%';
   $('#qCount').textContent = (Q.i + 1) + '/' + Q.items.length;
-  $('#qDir').textContent = dir === 'en2he' ? 'מה זה בעברית?' : 'איך אומרים באנגלית?';
+  $('#qDir').textContent = (it.mode ? `שלב ${it.stage + 1}/${it.stages} · ${MODE_NAME[it.mode]} · ` : '') + (dir === 'en2he' ? 'מה זה בעברית?' : 'איך אומרים באנגלית?');
   $('#qFb').innerHTML = ''; $('#nextBtn').classList.add('hidden');
   const textCls = it.q === 'en' ? 'qtext en' : 'qtext';
   if(cfg.prompt === 'hear'){
@@ -1050,10 +1111,11 @@ function answer(ok, given, how, fromCard){
   const it = Q.items[Q.i], w = it.w, aText = w[it.a];
   const close = how === 'close' || how === 'synonym';
   stopAll();
-  w.seen++;
   const prevBox = w.box;
-  if(ok){ w.right++; w.box = Math.min(5, w.box + 1); Q.score++; DB.xp += 10; Q.xp += 10; }
-  else { w.wrong++; w.box = 0; Q.wrong.push(w); }
+  const counts = !it.mode || it.last;          // in the mixed ladder only the last step changes the word's level
+  if(counts) w.seen++;
+  if(ok){ if(counts){ w.right++; w.box = Math.min(5, w.box + 1); } Q.score++; addXp(10); Q.xp += 10; }
+  else { if(counts){ w.wrong++; w.box = 0; } Q.wrong.push(w); }
   markToday(); save();
   $('#qText')?.classList.remove('hidden'); $('#peek')?.remove();
   $('#qAnswer').querySelectorAll('input,button:not([data-say])').forEach(x => x.disabled = true);
@@ -1065,14 +1127,15 @@ function answer(ok, given, how, fromCard){
       ${how === 'close' ? '<div class="g">נחשב נכון ✅ זו הצורה שברשימה — שימי לב לניסוח ולאיות ✍️</div>' : ''}
       ${how === 'synonym' ? `<div class="g">נכון! ענית במילה נרדפת 👍 (${esc(given)}) — וזו המילה שברשימה</div>` : ''}
       ${!ok && given ? `<div class="g">ענית: ${esc(given)}</div>
-        <button class="btn small" id="iWasRight" style="margin:10px auto 0">✋ התשובה שלי נכונה</button>` : ''}</div>`;
+        <button class="btn small" id="iWasRight" style="margin:10px auto 0">✋ התשובה שלי נכונה</button>` : ''}
+      <div><button class="link" data-wordcard="${w.id}">📖 עוד על המילה: דוגמאות, סרטים ושירים</button></div></div>`;
     if(DB.settings.sayAnswer) speak(aText, it.a);
     const iw = $('#iWasRight');
     if(iw) iw.onclick = () => {
       // undo the mistake, count it as right, and accept this answer from now on
-      w.wrong = Math.max(0, w.wrong - 1); w.right++; w.box = Math.min(5, prevBox + 1);
+      if(counts){ w.wrong = Math.max(0, w.wrong - 1); w.right++; w.box = Math.min(5, prevBox + 1); }
       const k = Q.wrong.lastIndexOf(w); if(k >= 0) Q.wrong.splice(k, 1);
-      Q.score++; DB.xp += 10; Q.xp += 10;
+      Q.score++; addXp(10); Q.xp += 10;
       w.extra = w.extra || {en:[], he:[]};
       w.extra[it.a] = w.extra[it.a] || [];
       if(!w.extra[it.a].some(x => norm(x, it.a) === norm(given, it.a))) w.extra[it.a].push(given);
@@ -1107,7 +1170,7 @@ function results(){
   const wrong = [...new Set(Q.wrong)];
   $('#rWrongCard').classList.toggle('hidden', !wrong.length);
   $('#rRetry').classList.toggle('hidden', !wrong.length);
-  $('#rWrong').innerHTML = wrong.map(w => `<div class="w"><div class="t"><div class="e">${esc(w.en)}</div><div class="h">${esc(w.he)}</div></div><button class="mini" data-say="${esc(w.en)}">🔊</button></div>`).join('');
+  $('#rWrong').innerHTML = wrong.map(w => `<div class="w"><div class="t"><div class="e">${esc(w.en)}</div><div class="h">${esc(w.he)}</div></div><button class="mini" data-wordcard="${w.id}">📖</button><button class="mini" data-say="${esc(w.en)}">🔊</button></div>`).join('');
   const cfg = Q.cfg;
   $('#rRetry').onclick = () => startQuiz(wrong, cfg);
   $('#rAgain').onclick = () => show('setup');
@@ -1150,8 +1213,480 @@ $('#importB').onchange = async e => {
   }catch(err){ toast('הקובץ לא נראה כמו גיבוי של האפליקציה'); }
 };
 
+/* ---------- XP by week ---------- */
+function weekKey(){ const d = new Date(); d.setDate(d.getDate() - d.getDay()); return ymd(d); }   // week starts on Sunday
+function addXp(n){ if(DB.week !== weekKey()){ DB.week = weekKey(); DB.weekXp = 0; } DB.xp += n; DB.weekXp = (DB.weekXp || 0) + n; }
+
+/* ---------- WORD CARD: examples, definitions, movies & songs ---------- */
+const POS = {noun:'שם עצם', verb:'פועל', adjective:'שם תואר', adverb:'תואר הפועל', preposition:'מילת יחס', pronoun:'כינוי גוף', conjunction:'מילת חיבור', interjection:'מילת קריאה'};
+const dictCache = {};
+async function dictLookup(en){
+  const word = en.split(/[,;\/]/)[0].trim().replace(/^to /i, '').toLowerCase();
+  if(word in dictCache) return dictCache[word];
+  const r = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word));
+  if(!r.ok){ dictCache[word] = null; return null; }
+  const j = await r.json(); const out = {phon:'', defs:[], ex:[]};
+  for(const e of j){
+    out.phon = out.phon || e.phonetic || (e.phonetics || []).find(p => p.text)?.text || '';
+    for(const m of e.meanings || []) for(const d of m.definitions || []){
+      if(out.defs.length < 3 && !out.defs.some(x => x.pos === m.partOfSpeech)) out.defs.push({pos:m.partOfSpeech, d:d.definition});
+      if(d.example && out.ex.length < 3) out.ex.push(d.example);
+    }
+  }
+  return dictCache[word] = out;
+}
+function wordCard(w){
+  const term = w.en.split(/[,;\/]/)[0].trim(), q = encodeURIComponent(term.replace(/^to /i, ''));
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card">
+    <div style="text-align:center"><button class="speakbtn" data-say="${esc(term)}">🔊</button></div>
+    <div class="wc-word">${esc(w.en)}</div><div class="wc-he">${esc(w.he)}</div>
+    <div class="hint en" style="text-align:center" id="wcPhon"></div>
+    <div class="wc-sec"><h4>✏️ משפטים לדוגמה</h4><div id="wcEx"><div class="hint">טוענת...</div></div></div>
+    <div class="wc-sec" id="wcDefsBox"><h4>📚 הגדרה באנגלית</h4><div id="wcDefs"></div></div>
+    <div class="wc-sec"><h4>🎬 לשמוע את המילה בסרטים ובסדרות</h4><div class="extlinks">
+      <a href="https://getyarn.io/yarn-find?text=${q}" target="_blank" rel="noopener">🎞️ Yarn<small>קטעים קצרים מסרטים שאומרים את המילה</small></a>
+      <a href="https://www.playphrase.me/#/search?q=${q}" target="_blank" rel="noopener">🍿 PlayPhrase<small>עוד קטעים מסרטים, אחד אחרי השני</small></a></div></div>
+    <div class="wc-sec"><h4>🎵 למצוא את המילה בשירים</h4><div class="extlinks">
+      <a href="https://genius.com/search?q=${q}" target="_blank" rel="noopener">🎤 Genius<small>שירים עם המילה, ומה היא אומרת בהם</small></a>
+      <a href="https://www.musixmatch.com/search?query=${q}" target="_blank" rel="noopener">🎶 Musixmatch<small>שירים עם המילה במילים שלהם</small></a></div></div>
+    <div class="wc-sec"><div class="extlinks"><a href="https://www.morfix.co.il/${q}" target="_blank" rel="noopener" style="grid-column:1/-1">📖 מורפיקס<small>עוד פירושים בעברית</small></a></div></div>
+    <button class="btn" id="wcClose" style="margin-top:14px">סגירה</button></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if(e.target === m) m.remove(); };
+  m.querySelector('#wcClose').onclick = () => m.remove();
+  speak(term, 'en');
+  dictLookup(term).then(d => {
+    const exEl = m.querySelector('#wcEx');
+    if(!d){ exEl.innerHTML = '<div class="hint">לא מצאתי משפטים לדוגמה למילה הזאת 🤷‍♀️ — אבל אפשר לשמוע אותה בסרטים למטה</div>'; m.querySelector('#wcDefsBox').remove(); return; }
+    m.querySelector('#wcPhon').textContent = d.phon;
+    exEl.innerHTML = d.ex.length ? d.ex.map((x, i) => `<div class="ex">${esc(x)} <button class="mini" style="display:inline-grid;width:28px;height:28px" data-say="${esc(x)}">🔊</button>
+      <div class="tr"><button class="link" data-trex="${i}">מה זה אומר בעברית?</button></div></div>`).join('') : '<div class="hint">אין משפטים לדוגמה במילון — נסי את הסרטים למטה 🎬</div>';
+    m.querySelector('#wcDefs').innerHTML = d.defs.map(x => `<div class="ex"><b>${esc(POS[x.pos] || x.pos)}:</b> ${esc(x.d)}</div>`).join('');
+    exEl.onclick = async e => {
+      const b = e.target.closest('[data-trex]'); if(!b) return;
+      b.textContent = '⏳';
+      const t = await translateSentence(d.ex[+b.dataset.trex]).catch(() => '');
+      b.parentElement.textContent = t || 'לא הצלחתי לתרגם';
+    };
+  }).catch(() => { m.querySelector('#wcEx').innerHTML = '<div class="hint">📡 צריך אינטרנט כדי לטעון דוגמאות</div>'; });
+}
+async function translateSentence(s){
+  const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(s)}&langpair=en|he`);
+  const j = await r.json(); return String(j?.responseData?.translatedText || '').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wordcard]'); if(!b) return;
+  const w = allWords().find(x => x.id === b.dataset.wordcard); if(w) wordCard(w);
+});
+
+/* ---------- ONLINE: Firebase (same project as Mamfis, its own "milim" area) ---------- */
+const FB_CFG = {
+  apiKey:"AIzaSyBpoJ0uacdUrpgoulhtlU_16v6hNdz3YKE", authDomain:"mamfis-game.firebaseapp.com",
+  databaseURL:"https://mamfis-game-default-rtdb.europe-west1.firebasedatabase.app", projectId:"mamfis-game",
+  appId:"1:571057193227:web:03a1527e3332a67c5f620e"
+};
+let fbP = null, fdb = null, myUid = null;
+function net(){
+  if(fbP) return fbP;
+  fbP = (async () => {
+    if(navigator.onLine === false) throw new Error('offline');
+    for(const mod of ['app', 'auth', 'database'])
+      if(!(window.firebase && (mod === 'app' || firebase[mod]))) await loadScript(`https://www.gstatic.com/firebasejs/10.12.2/firebase-${mod}-compat.js`);
+    if(!firebase.apps.length) firebase.initializeApp(FB_CFG);
+    const u = await new Promise(res => { const off = firebase.auth().onAuthStateChanged(x => { off(); res(x); }); });
+    myUid = (u || (await firebase.auth().signInAnonymously()).user).uid;
+    fdb = firebase.database();
+    return fdb;
+  })();
+  fbP.catch(() => { fbP = null; });
+  return fbP;
+}
+const AVATARS = ['🦊','🐼','🐨','🦄','🐸','🐯','🐙','🦋','🐱','🐶','🐰','🐻','🦁','🐧','🦉','🐳','🌸','⭐'];
+const me0 = () => ({name:DB.profile.name, avatar:DB.profile.avatar, score:0, i:0, done:false});
+async function ensureCode(){
+  if(DB.profile.code) return;
+  const db = await net(), A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  for(let t = 0; t < 6; t++){
+    const c = Array.from({length:6}, () => A[Math.floor(Math.random() * A.length)]).join('');
+    try{ await db.ref('milim/codes/' + c).set(myUid); DB.profile.code = c; return; }catch(e){}
+  }
+  throw new Error('code');
+}
+async function ensureProfileOnline(){
+  await net(); const p = DB.profile; if(!p) return;
+  if(p.uid !== myUid || !p.code){ p.code = null; p.uid = myUid; await ensureCode(); }
+  save(); await syncNow();
+}
+let syncT;
+function scheduleSync(){ if(!DB.profile || !DB.profile.code || !fdb) return; clearTimeout(syncT); syncT = setTimeout(syncNow, 1500); }
+async function syncNow(){
+  try{
+    const db = await net(); if(!DB.profile?.code) return;
+    if(DB.week !== weekKey()){ DB.week = weekKey(); DB.weekXp = 0; }
+    const ws = allWords();
+    await db.ref('milim/users/' + myUid).set({name:DB.profile.name, avatar:DB.profile.avatar, code:DB.profile.code, xp:DB.xp, weekXp:DB.weekXp || 0,
+      week:DB.week, streak:streak(), known:ws.filter(w => w.box >= 3).length, words:ws.length, at:Date.now()});
+  }catch(e){}
+}
+let FRIENDS = [];
+async function loadBoard(){
+  const db = await net();
+  const fr = (await db.ref('milim/friends/' + myUid).get()).val() || {};
+  const ids = [myUid, ...Object.keys(fr)];
+  const users = await Promise.all(ids.map(id => db.ref('milim/users/' + id).get().then(s => ({id, ...(s.val() || {})})).catch(() => ({id}))));
+  const wk = weekKey();
+  users.forEach(u => { if(u.week !== wk) u.weekXp = 0; if(u.id === myUid) Object.assign(u, {name:DB.profile.name, avatar:DB.profile.avatar, weekXp:DB.week === wk ? DB.weekXp || 0 : 0, streak:streak(), known:allWords().filter(w => w.box >= 3).length}); });
+  users.sort((a, b) => (b.weekXp || 0) - (a.weekXp || 0));
+  FRIENDS = users;
+  const el = $('#board'); if(!el) return users;
+  const medal = i => ['🥇','🥈','🥉'][i] || (i + 1);
+  el.innerHTML = users.map((u, i) => `<div class="w"><div class="rank">${medal(i)}</div><div class="av">${esc(u.avatar || '🙂')}</div>
+    <div class="t"><div class="e" style="direction:rtl;text-align:right">${esc(u.name || 'חבר/ה')}${u.id === myUid ? ' (את)' : ''}</div>
+    <div class="h">🔥 ${u.streak || 0} ימים · 📚 ${u.known || 0} מילים ${u.id === myUid ? 'שאת יודעת' : 'ידועות'}</div></div>
+    <div class="pts">${u.weekXp || 0}⭐</div>${u.id !== myUid ? `<button class="mini" data-duelwith="${u.id}" title="תחרות">⚔️</button><button class="mini" data-unfriend="${u.id}" title="הסרה">✕</button>` : ''}</div>`).join('')
+    + (users.length < 2 ? '<div class="empty">עוד אין כאן חברים 🙂<br>לחצי על "💌 הזמיני חבר/ה" ושלחי את הקישור</div>' : '');
+  return users;
+}
+async function addFriend(code){
+  code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(!code) return;
+  if(code === DB.profile.code){ toast('זה הקוד שלך 😄'); return; }
+  try{
+    const db = await net();
+    const uid = (await db.ref('milim/codes/' + code).get()).val();
+    if(!uid){ toast('לא מצאתי את הקוד הזה 🤔'); return; }
+    await db.ref('milim').update({[`friends/${myUid}/${uid}`]:true, [`friends/${uid}/${myUid}`]:true});
+    const u = (await db.ref('milim/users/' + uid).get()).val();
+    toast(`${u?.avatar || '🎉'} ${u?.name || 'החבר/ה'} נוסף/ה לחברים שלך!`);
+    if(current === 'friends') loadBoard();
+  }catch(e){ toast('לא הצלחתי להוסיף — בדקי את החיבור לאינטרנט'); }
+}
+function inviteLink(param, v){ return `${location.origin}${location.pathname}?${param}=${v}`; }
+async function shareText(text, url){
+  try{ if(navigator.share){ await navigator.share({title:'מילה במילה', text, url}); return; } }catch(e){ if(e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(text + '\n' + url); toast('הקישור הועתק — הדביקי אותו בוואטסאפ 📋'); }
+  catch(e){ prompt('העתיקי את הקישור:', url); }
+}
+function renderFriends(){
+  const B = $('#frBody');
+  if(!DB.profile){
+    let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+    B.innerHTML = `<div class="card"><h3>👋 בואי ניצור לך פרופיל</h3>
+      <p class="hint">ככה החברים יוכלו למצוא אותך, להתחרות איתך ולשלוח לך רשימות מילים. רק השם, הדמות והנקודות שלך נראים לחברים — לא המילים.</p>
+      <label class="lbl">איך לקרוא לך?</label><input id="pName" maxlength="20" placeholder="השם שלך">
+      <label class="lbl" style="margin-top:12px">בחרי דמות</label>
+      <div class="avs" id="pAv">${AVATARS.map(a => `<button data-av="${a}" class="${a === av ? 'on' : ''}">${a}</button>`).join('')}</div>
+      <button class="btn primary" id="pSave" style="margin-top:14px">✨ יצירת פרופיל</button></div>`;
+    $('#pAv').onclick = e => { const b = e.target.closest('[data-av]'); if(!b) return; av = b.dataset.av; $$('#pAv button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('#pSave').onclick = async () => {
+      const name = $('#pName').value.trim(); if(!name){ toast('כתבי את השם שלך'); return; }
+      const b = $('#pSave'); b.disabled = true; b.textContent = 'יוצרת... ⏳';
+      DB.profile = {name, avatar:av, code:null, uid:null};
+      try{ await ensureProfileOnline(); listenInbox(); renderFriends(); toast('הפרופיל מוכן! 🎉'); afterProfile(); }
+      catch(e){ DB.profile = null; save(); b.disabled = false; b.textContent = '✨ יצירת פרופיל'; toast('צריך חיבור לאינטרנט כדי ליצור פרופיל 📡'); }
+    };
+    return;
+  }
+  const p = DB.profile;
+  B.innerHTML = `<div class="card me"><div class="bigav" id="pAvBtn" title="החלפת דמות">${p.avatar}</div>
+      <div style="flex:1;min-width:0"><div class="name">${esc(p.name)}</div><div class="hint" style="margin:2px 0">הקוד שלי: <b class="en code">${p.code || '...'}</b></div></div>
+      <button class="mini" id="pEdit" title="שינוי שם">✏️</button></div>
+    <div class="row" style="margin-bottom:14px"><button class="btn pink" id="invBtn">💌 הזמיני חבר/ה</button><button class="btn" id="addBtn">➕ הוספה לפי קוד</button></div>
+    <div id="frInbox"></div>
+    <div class="row" style="margin-bottom:14px"><button class="btn primary" id="duelNew">⚔️ תחרות חדשה</button><button class="btn" id="duelJoin">🔑 יש לי קוד חדר</button></div>
+    <div class="card"><div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:0">🏆 הטבלה של השבוע</h3><button class="mini" id="boardRef">🔄</button></div>
+      <div class="hint" style="margin:4px 0 0">10 נקודות על כל תשובה נכונה · מתאפס בכל יום ראשון</div>
+      <div id="board" class="words"><div class="empty">טוענת...</div></div></div>`;
+  $('#pAvBtn').onclick = () => { p.avatar = AVATARS[(AVATARS.indexOf(p.avatar) + 1) % AVATARS.length]; $('#pAvBtn').textContent = p.avatar; save(); };
+  $('#pEdit').onclick = () => { const n = prompt('השם החדש:', p.name); if(n && n.trim()){ p.name = n.trim().slice(0, 20); save(); renderFriends(); } };
+  $('#invBtn').onclick = () => shareText(`בואי ללמוד איתי אנגלית ב"מילה במילה" 💜 הקוד שלי: ${p.code}`, inviteLink('add', p.code));
+  $('#addBtn').onclick = () => { const c = prompt('מה הקוד של החבר/ה? (6 תווים)'); if(c) addFriend(c); };
+  $('#duelNew').onclick = () => duelSetup();
+  $('#duelJoin').onclick = () => { const c = prompt('מה קוד החדר? (5 ספרות)'); if(c) joinRoom(c); };
+  $('#boardRef').onclick = () => loadBoard().catch(() => {});
+  net().then(async () => { if(!p.code || p.uid !== myUid) await ensureProfileOnline(); const c = $('#frBody .code'); if(c) c.textContent = p.code; listenInbox(); renderInbox(); await loadBoard(); })
+    .catch(() => { const el = $('#board'); if(el) el.innerHTML = '<div class="empty">📡 צריך אינטרנט כדי לראות את החברים</div>'; });
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-duelwith],[data-unfriend],[data-join],[data-dropinv],[data-takeshare],[data-dropshare]'); if(!t) return;
+  const db = await net().catch(() => null); if(!db){ toast('צריך אינטרנט 📡'); return; }
+  if(t.dataset.duelwith) duelSetup(t.dataset.duelwith);
+  else if(t.dataset.unfriend){
+    const u = FRIENDS.find(x => x.id === t.dataset.unfriend);
+    if(!confirm(`להסיר את ${u?.name || 'החבר/ה'} מהחברים?`)) return;
+    await db.ref('milim').update({[`friends/${myUid}/${t.dataset.unfriend}`]:null, [`friends/${t.dataset.unfriend}/${myUid}`]:null}).catch(() => {});
+    loadBoard();
+  }
+  else if(t.dataset.join){ hideBanner(); joinRoom(t.dataset.join); }
+  else if(t.dataset.dropinv) db.ref(`milim/invites/${myUid}/${t.dataset.dropinv}`).remove().catch(() => {});
+  else if(t.dataset.dropshare) db.ref(`milim/shares/${myUid}/${t.dataset.dropshare}`).remove().catch(() => {});
+  else if(t.dataset.takeshare){
+    const s = INBOX.sh[t.dataset.takeshare]; if(!s) return;
+    const l = {id:uid(), name:`${s.listName} (מ${s.name})`, words:(s.words || []).filter(w => w.en && w.he).map(w => newWord(w.en, w.he))};
+    DB.lists.push(l); save();
+    await db.ref(`milim/shares/${myUid}/${t.dataset.takeshare}`).remove().catch(() => {});
+    toast(`הרשימה "${l.name}" נוספה 🎉`); viewList = l.id; show('list');
+  }
+});
+
+/* inbox: duel invites and shared lists */
+let inboxOn = false; const INBOX = {inv:{}, sh:{}};
+const RECENT = 2 * 3600e3;
+async function listenInbox(){
+  if(inboxOn || !DB.profile) return;
+  const db = await net(); inboxOn = true;
+  db.ref('milim/invites/' + myUid).on('value', s => {
+    const v = s.val() || {};
+    const fresh = Object.keys(v).filter(k => !INBOX.inv[k] && Date.now() - v[k].at < 10 * 60e3);
+    INBOX.inv = v;
+    if(fresh.length && current !== 'duel') showBanner(v[fresh[0]], fresh[0]);
+    renderInbox();
+  }, () => { inboxOn = false; });
+  db.ref('milim/shares/' + myUid).on('value', s => { INBOX.sh = s.val() || {}; renderInbox(); });
+}
+function renderInbox(){
+  const inv = Object.entries(INBOX.inv).filter(([, v]) => Date.now() - v.at < RECENT);
+  const sh = Object.entries(INBOX.sh);
+  $('#frBadge').classList.toggle('hidden', !(inv.length + sh.length));
+  const el = $('#frInbox'); if(!el) return;
+  el.innerHTML = inv.map(([code, v]) => `<div class="card inbox"><span class="av">${esc(v.avatar)}</span>
+      <div style="flex:1;min-width:0"><b>${esc(v.name)}</b> מזמין/ה אותך לתחרות ⚔️<div class="hint" style="margin:0">${esc(v.list || '')}</div></div>
+      <button class="btn primary small" data-join="${code}">הצטרפי</button><button class="mini" data-dropinv="${code}">✕</button></div>`).join('')
+    + sh.map(([id, v]) => `<div class="card inbox"><span class="av">${esc(v.avatar)}</span>
+      <div style="flex:1;min-width:0"><b>${esc(v.name)}</b> שלח/ה לך רשימה 📤<div class="hint" style="margin:0">"${esc(v.listName)}" · ${(v.words || []).length} מילים</div></div>
+      <button class="btn mint small" data-takeshare="${id}">הוסיפי</button><button class="mini" data-dropshare="${id}">✕</button></div>`).join('');
+}
+let bannerT;
+function showBanner(v, code){
+  const b = $('#banner');
+  b.innerHTML = `<span class="av">${esc(v.avatar)}</span><div style="flex:1"><b>${esc(v.name)}</b> מזמין/ה אותך לתחרות! ⚔️</div>
+    <button class="btn primary small" data-join="${code}">הצטרפי</button><button class="mini" id="bannerX">✕</button>`;
+  b.classList.remove('hidden'); $('#bannerX').onclick = hideBanner;
+  clearTimeout(bannerT); bannerT = setTimeout(hideBanner, 20000);
+}
+function hideBanner(){ $('#banner').classList.add('hidden'); }
+
+/* share a word list with a friend */
+$('#lvShare').onclick = async () => {
+  const l = listById(viewList); if(!l) return;
+  if(!DB.profile){ toast('קודם צרי פרופיל בלשונית "חברים" 👯'); show('friends'); return; }
+  let fr;
+  try{ await net(); fr = (await loadBoard()).filter(u => u.id !== myUid); }catch(e){ toast('צריך אינטרנט כדי לשתף 📡'); return; }
+  if(!fr.length){ toast('עוד אין לך חברים — הזמיני חבר/ה בלשונית "חברים"'); return; }
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h3>📤 למי לשלוח את "${esc(l.name)}"?</h3><div class="players">${fr.map(u => `<button class="pl" data-to="${u.id}">${esc(u.avatar || '🙂')} ${esc(u.name || '')}</button>`).join('')}</div>
+    <button class="btn" style="margin-top:14px" id="shX">ביטול</button></div>`;
+  document.body.appendChild(m);
+  m.onclick = async e => {
+    if(e.target === m || e.target.id === 'shX'){ m.remove(); return; }
+    const b = e.target.closest('[data-to]'); if(!b) return;
+    try{
+      await fdb.ref('milim/shares/' + b.dataset.to).push({from:myUid, name:DB.profile.name, avatar:DB.profile.avatar, listName:l.name,
+        words:l.words.slice(0, 500).map(w => ({en:w.en, he:w.he})), at:Date.now()});
+      toast('נשלח! 💌'); m.remove();
+    }catch(err){ toast('לא הצלחתי לשלוח 😕'); }
+  };
+};
+
+/* ---------- DUEL: live competition ---------- */
+let D = null;
+const QT = 12000;
+function makeDuelQs(pool, n){
+  const others = allWords();
+  return shuffle(pool).slice(0, n).map(w => {
+    const dir = Math.random() < .5 ? 'en2he' : 'he2en', q = dir === 'en2he' ? 'en' : 'he', a = dir === 'en2he' ? 'he' : 'en';
+    const seen = new Set([norm(w[a], a)]), opts = [];
+    for(const x of shuffle(pool.concat(others))){ const k = norm(x[a], a); if(!seen.has(k)){ seen.add(k); opts.push(x[a]); } if(opts.length >= 3) break; }
+    const o = shuffle([w[a], ...opts]);
+    return {p:w[q], pl:q, al:a, o, c:o.indexOf(w[a])};
+  });
+}
+function duelSetup(pre){
+  if(!DB.profile){ show('friends'); return; }
+  leaveDuel(); show('duel');
+  const sel = new Set(pre ? [pre] : []);
+  let listId = DB.quiz.lists.length === 1 ? DB.quiz.lists[0] : '', cnt = 10;
+  const draw = () => {
+    const fr = FRIENDS.filter(u => u.id !== myUid);
+    $('#duelBody').innerHTML = `<h2>⚔️ תחרות חדשה</h2><div class="card">
+      <div class="optlabel">על אילו מילים?</div>
+      <div class="chips" id="dLists"><button data-l="" class="${listId ? '' : 'on'}">🌍 כל המילים</button>${DB.lists.map(l => `<button data-l="${l.id}" class="${l.id === listId ? 'on' : ''}">${esc(l.name)} (${l.words.length})</button>`).join('')}</div>
+      <div class="optlabel">כמה שאלות?</div>
+      <div class="seg" id="dCnt">${[5, 10, 15].map(n => `<button data-n="${n}" class="${n === cnt ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="optlabel">את מי להזמין?</div>
+      <div class="chips" id="dFr">${fr.length ? fr.map(u => `<button data-f="${u.id}" class="${sel.has(u.id) ? 'on' : ''}">${esc(u.avatar || '🙂')} ${esc(u.name || '')}</button>`).join('') : '<span class="hint">אפשר לשלוח את קוד החדר לכל מי שתרצי, גם בלי להיות חברים</span>'}</div>
+      <p class="hint">כולם מקבלים את אותן שאלות. על כל תשובה נכונה 100 נקודות, ועד 50 בונוס למי שעונה מהר ⚡</p></div>
+      <button class="btn primary" id="dCreate">🚀 יצירת חדר</button><button class="btn" style="margin-top:10px" data-go="friends">→ חזרה</button>`;
+    $('#dLists').onclick = e => { const b = e.target.closest('[data-l]'); if(b){ listId = b.dataset.l; draw(); } };
+    $('#dCnt').onclick = e => { const b = e.target.closest('[data-n]'); if(b){ cnt = +b.dataset.n; draw(); } };
+    $('#dFr').onclick = e => { const b = e.target.closest('[data-f]'); if(b){ sel.has(b.dataset.f) ? sel.delete(b.dataset.f) : sel.add(b.dataset.f); draw(); } };
+    $('#dCreate').onclick = () => createRoom(listId, cnt, [...sel]);
+  };
+  draw();
+  if(!FRIENDS.length) net().then(loadBoard).then(() => { if(current === 'duel' && !D) draw(); }).catch(() => {});
+}
+async function createRoom(listId, cnt, invite){
+  const l = listId ? listById(listId) : null;
+  const pool = (l ? l.words : allWords()).filter(w => w.en && w.he);
+  if(pool.length < 4){ toast('צריך לפחות 4 מילים כדי להתחרות ✍️'); return; }
+  const b = $('#dCreate'); b.disabled = true; b.textContent = 'יוצרת חדר... ⏳';
+  try{
+    const db = await net(); if(!DB.profile.code || DB.profile.uid !== myUid) await ensureProfileOnline();
+    const qs = makeDuelQs(pool, cnt), listName = l ? l.name : 'כל המילים';
+    for(let t = 0; t < 6; t++){
+      const code = String(10000 + Math.floor(Math.random() * 90000));
+      try{
+        await db.ref('milim/rooms/' + code).update({meta:{host:myUid, at:Date.now(), status:'lobby', n:qs.length, list:listName}, q:qs, ['players/' + myUid]:me0()});
+      }catch(e){ continue; }
+      await Promise.all(invite.map(fid => db.ref(`milim/invites/${fid}/${code}`).set({from:myUid, name:DB.profile.name, avatar:DB.profile.avatar, at:Date.now(), list:listName}).catch(() => {})));
+      enterRoom(code); return;
+    }
+    throw new Error('room');
+  }catch(e){ toast('לא הצלחתי ליצור חדר — בדקי את האינטרנט'); b.disabled = false; b.textContent = '🚀 יצירת חדר'; }
+}
+async function joinRoom(code){
+  code = String(code || '').replace(/\D/g, '');
+  if(code.length !== 5){ toast('קוד חדר הוא 5 ספרות'); return; }
+  if(!DB.profile){ DB.pendingRoom = code; save(); show('friends'); toast('קודם יוצרים פרופיל 🙂'); return; }
+  try{
+    const db = await net(); if(!DB.profile.code || DB.profile.uid !== myUid) await ensureProfileOnline();
+    const m = (await db.ref(`milim/rooms/${code}/meta`).get()).val();
+    if(!m){ toast('לא מצאתי חדר עם הקוד הזה 🤔'); return; }
+    const mine = (await db.ref(`milim/rooms/${code}/players/${myUid}`).get()).val();
+    if(!mine){
+      if(m.status !== 'lobby'){ toast('התחרות הזאת כבר התחילה 😕'); return; }
+      await db.ref(`milim/rooms/${code}/players/${myUid}`).set(me0());
+    }
+    db.ref(`milim/invites/${myUid}/${code}`).remove().catch(() => {});
+    enterRoom(code);
+  }catch(e){ toast('לא הצלחתי להצטרף — בדקי את האינטרנט'); }
+}
+async function enterRoom(code){
+  const db = await net();
+  leaveDuel();
+  D = {code, ref:db.ref('milim/rooms/' + code), phase:'lobby', data:null, i:0, score:0, rewarded:false};
+  if(current !== 'duel') show('duel');
+  $('#duelBody').innerHTML = '<div class="empty">מתחברת לחדר... ⏳</div>';
+  const d0 = D;
+  D.cb = D.ref.on('value', s => { if(D !== d0) return; D.data = s.val(); onRoom(); }, () => toast('אין גישה לחדר הזה'));
+}
+function leaveDuel(){
+  if(!D) return;
+  try{ D.ref.off('value', D.cb); }catch(e){}
+  clearInterval(D.timer); clearTimeout(D.tmo); clearTimeout(D.cd);
+  D = null;
+}
+function onRoom(){
+  const d = D.data;
+  if(!d || !d.meta){ $('#duelBody').innerHTML = '<div class="card empty">החדר הזה כבר לא קיים</div><button class="btn" data-go="friends">→ חזרה</button>'; return; }
+  const me = d.players && d.players[myUid];
+  if(D.phase === 'lobby'){
+    if(d.meta.status === 'lobby') renderLobby();
+    else if(me) startDuel();
+    else $('#duelBody').innerHTML = '<div class="card empty">התחרות כבר התחילה בלעדייך 😕</div><button class="btn" data-go="friends">→ חזרה</button>';
+  } else if(D.phase === 'play') renderStrip();
+  else if(D.phase === 'end') renderDuelEnd();
+}
+function renderLobby(){
+  const d = D.data, host = d.meta.host === myUid, ps = Object.entries(d.players || {});
+  $('#duelBody').innerHTML = `<div class="card" style="text-align:center"><h3>⚔️ חדר תחרות</h3><div class="hint" style="margin:0">קוד החדר</div>
+      <div class="roomcode en">${D.code}</div><div class="hint">${esc(d.meta.list)} · ${d.meta.n} שאלות</div>
+      <button class="btn small" id="roomShare" style="margin:8px auto 0">📤 שליחת הזמנה לחדר</button></div>
+    <div class="card"><h3>מי בחדר? (${ps.length})</h3><div class="players">${ps.map(([id, p]) => `<div class="pl"><span>${esc(p.avatar)}</span>${esc(p.name)}${id === d.meta.host ? ' 👑' : ''}${id === myUid ? ' (את)' : ''}</div>`).join('')}</div></div>
+    ${host ? `<button class="btn primary" id="duelGo" ${ps.length < 2 ? 'disabled' : ''}>${ps.length < 2 ? '⏳ מחכות שעוד מישהו יצטרף...' : '🚀 מתחילים!'}</button>`
+           : '<div class="card empty">⏳ מחכים שמי שפתח/ה את החדר ילחץ/תלחץ "מתחילים"</div>'}
+    <button class="btn" id="duelLeave" style="margin-top:10px">→ יציאה מהחדר</button>`;
+  $('#roomShare').onclick = () => shareText(`בואי להתחרות איתי באנגלית ב"מילה במילה" ⚔️ קוד החדר: ${D.code}`, inviteLink('room', D.code));
+  $('#duelLeave').onclick = () => {
+    if(!host && D) D.ref.child('players/' + myUid).remove().catch(() => {});
+    show('friends');
+  };
+  const go = $('#duelGo'); if(go) go.onclick = () => D.ref.child('meta').update({status:'play', started:Date.now()}).catch(() => toast('לא הצלחתי להתחיל'));
+}
+function startDuel(){
+  D.phase = 'play';
+  const me = D.data.players[myUid]; D.i = me.i || 0; D.score = me.score || 0;
+  let n = 3;
+  const tick = () => {
+    if(!D) return;
+    if(n === 0){ renderDuelQ(); return; }
+    $('#duelBody').innerHTML = `<div class="countdown" key="${n}">${n}</div><div class="empty">מתכוננות... 🏁</div>`;
+    n--; D.cd = setTimeout(tick, 900);
+  };
+  if(D.i >= D.data.q.length){ D.phase = 'end'; renderDuelEnd(); } else tick();
+}
+function renderStrip(){
+  const el = $('#strip'); if(!el || !D?.data) return;
+  const n = D.data.q.length;
+  el.innerHTML = Object.entries(D.data.players || {}).sort((a, b) => b[1].score - a[1].score)
+    .map(([id, p]) => `<span class="s ${id === myUid ? 'me' : ''}">${esc(p.avatar)} ${p.score} <small style="color:var(--muted)">${p.i}/${n}</small></span>`).join('');
+}
+function renderDuelQ(){
+  if(!D) return;
+  const qs = D.data.q;
+  if(D.i >= qs.length){ D.phase = 'end'; renderDuelEnd(); return; }
+  const q = qs[D.i];
+  $('#duelBody').innerHTML = `<div id="strip" class="strip"></div><div class="progress"><i id="dTime" style="width:100%"></i></div>
+    <div class="qcard"><div class="qdir">${D.i + 1}/${qs.length} · ${q.pl === 'en' ? 'מה זה בעברית?' : 'איך אומרים באנגלית?'}</div>
+      <div class="qtext ${q.pl === 'en' ? 'en' : ''}">${esc(q.p)}</div><button class="speakbtn" id="dSay">🔊</button></div>
+    <div class="choices">${q.o.map((o, k) => `<button data-k="${k}" class="${q.al === 'en' ? 'en' : ''}">${esc(o)}</button>`).join('')}</div>
+    <div class="status" id="dPts">הנקודות שלי: ${D.score}</div>`;
+  renderStrip();
+  $('#dSay').onclick = () => speak(q.p, q.pl);
+  if(DB.settings.autoSpeak) speak(q.p, q.pl);
+  const t0 = Date.now(), d0 = D; D.locked = false;
+  const pick = k => {
+    if(D !== d0 || D.locked) return; D.locked = true; clearInterval(D.timer);
+    const ok = k === q.c, left = Math.max(0, QT - (Date.now() - t0));
+    const pts = ok ? 100 + Math.round(50 * left / QT) : 0; D.score += pts;
+    $$('#duelBody [data-k]').forEach(b => { const kk = +b.dataset.k; if(kk === q.c) b.classList.add('right'); else if(kk === k) b.classList.add('wrong'); b.disabled = true; });
+    $('#dPts').textContent = ok ? `+${pts} 🎉 · סה"כ ${D.score}` : (k < 0 ? `⏰ נגמר הזמן · סה"כ ${D.score}` : `😕 לא נכון · סה"כ ${D.score}`);
+    D.i++;
+    D.ref.child('players/' + myUid).update({score:D.score, i:D.i, done:D.i >= qs.length}).catch(() => {});
+    D.tmo = setTimeout(renderDuelQ, ok ? 900 : 1600);
+  };
+  clearInterval(D.timer);
+  D.timer = setInterval(() => { const left = Math.max(0, QT - (Date.now() - t0)); const el = $('#dTime'); if(el) el.style.width = (left / QT * 100) + '%'; if(!left) pick(-1); }, 100);
+  $$('#duelBody [data-k]').forEach(b => b.onclick = () => pick(+b.dataset.k));
+}
+function renderDuelEnd(){
+  const d = D.data, n = d.q.length;
+  const ps = Object.entries(d.players || {}).map(([id, p]) => ({id, ...p})).sort((a, b) => b.score - a.score);
+  const all = ps.every(p => p.done);
+  const tie = all && ps.length > 1 && ps[0].score === ps[1].score;
+  const win = all ? ps[0] : null;
+  const medal = i => ['🥇','🥈','🥉'][i] || (i + 1);
+  $('#duelBody').innerHTML = `<div class="card res"><div class="emo">${!all ? '⏳' : tie ? '🤝' : win.id === myUid ? '🏆' : '👏'}</div>
+      <div class="big" style="font-size:28px">${!all ? 'מחכים שכולם יסיימו...' : tie ? 'תיקו!' : win.id === myUid ? 'ניצחת!!!' : `${esc(win.avatar)} ${esc(win.name)} ניצח/ה!`}</div>
+      <div class="hint">הנקודות שלך: <b>${D.score}</b></div></div>
+    <div class="card words">${ps.map((p, i) => `<div class="w"><div class="rank">${medal(i)}</div><div class="av">${esc(p.avatar)}</div>
+      <div class="t"><div class="e" style="direction:rtl;text-align:right">${esc(p.name)}${p.id === myUid ? ' (את)' : ''}</div><div class="h">${p.done ? 'סיים/ה ✅' : `עונה... ${p.i}/${n}`}</div></div>
+      <div class="pts">${p.score}</div></div>`).join('')}</div>
+    <div class="row"><button class="btn primary" id="dAgain">⚔️ עוד תחרות</button><button class="btn" data-go="friends">👯 לחברים</button></div>`;
+  $('#dAgain').onclick = () => duelSetup();
+  if(all && !D.rewarded){
+    D.rewarded = true;
+    const bonus = Math.round(D.score / 20) + (win.id === myUid && !tie ? 20 : 0);
+    addXp(bonus); markToday(); save(); toast(`+${bonus} נקודות ⭐`);
+    if(win.id === myUid && !tie) confetti();
+  }
+}
+async function afterProfile(){
+  if(DB.pendingAdd){ const c = DB.pendingAdd; DB.pendingAdd = null; save(); await addFriend(c); }
+  if(DB.pendingRoom){ const r = DB.pendingRoom; DB.pendingRoom = null; save(); joinRoom(r); }
+}
+
 /* ---------- start ---------- */
 show('home');
+{
+  const P = new URLSearchParams(location.search);
+  if(P.get('add')) DB.pendingAdd = P.get('add').toUpperCase();
+  if(P.get('room')) DB.pendingRoom = P.get('room');
+  if(P.has('add') || P.has('room')){ history.replaceState(null, '', location.pathname); save(); }
+  if(DB.profile) net().then(async () => { await ensureProfileOnline(); listenInbox(); afterProfile(); }).catch(() => {});
+  else if(DB.pendingAdd || DB.pendingRoom){ show('friends'); toast('צרי פרופיל כדי להתחבר לחברים 🙂'); }
+}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
